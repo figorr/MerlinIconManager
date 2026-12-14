@@ -29,7 +29,7 @@
 # -----------------------------------------------------------------------------
 set -u
 
-IM_VERSION='0.3.1'
+IM_VERSION='0.3.2'
 IM_ROOT=${IM_ROOT:-/jffs}
 ICON_DIR=${ICON_DIR:-$IM_ROOT/usericon}
 IM_KEEP=${IM_KEEP:-10}
@@ -855,6 +855,9 @@ cmd_library_import() {
     for f in "$ICON_DIR"/*.log; do
         [ -f "$f" ] || continue
         es_data_uri "$f" || continue
+
+        mac=$(basename "$f" .log)
+        [ "$mac" = "000000000000" ] && continue
 
         h=$(md5_de "$f")
         grep -q "^$h$" "$lista" && continue

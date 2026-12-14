@@ -295,6 +295,12 @@
         return salida;
     }
 
+    function mostrarEnVista(elemento) {
+        if (elemento && typeof elemento.scrollIntoView === 'function') {
+            elemento.scrollIntoView({ block: 'nearest' });
+        }
+    }
+
     function pintarUso(id) {
         var icono = iconoPorId(id);
         var equipos = equiposDeIcono(id);
@@ -336,6 +342,7 @@
         pintarUso(id);
         bibInfo.textContent = '';
         bibAcciones.className = 'im-bib-acciones';
+        mostrarEnVista(bibAcciones);
     }
 
     function eliminarBiblioteca() {
@@ -462,6 +469,7 @@
             bibPreview.className = 'im-nuevo-preview';
             bibAnadirInfo.textContent = '';
             bibDescargaInfo.textContent = '';
+            mostrarEnVista(bibPreview);
         }, bibAnadirInfo);
     }
 
@@ -565,7 +573,7 @@
     });
     document.getElementById('im-bib-importar').addEventListener('click', function () {
         if (!window.confirm('Copiar a la biblioteca los iconos que ya usan los equipos?\n\n' +
-            'Cada imagen se guarda una sola vez.')) {
+            'Solo se anaden los que no esten ya; las imagenes repetidas no se duplican.')) {
             return;
         }
         cerrarModales();

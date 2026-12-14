@@ -33,7 +33,9 @@ The WebUI and the code comments are in Spanish.
 - **No duplicate images.** Every icon is stored once and referenced by the MD5
   of the file, so the library costs one copy even if ten devices use it.
 - **Import what you already have.** If your devices already have icons set
-  through the stock WebUI, one click copies them into the library.
+  through the stock WebUI, one click copies them into the library. Only images
+  that are not in the library yet are added, so pressing it again does not
+  duplicate anything.
 
 ## Requirements
 

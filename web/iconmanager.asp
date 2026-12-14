@@ -189,13 +189,6 @@ function initial() {
         </div>
       </div>
 
-      <div class="im-nuevo">
-        <button type="button" class="im-boton" id="im-bib-anadir">Anadir icono a la biblioteca...</button>
-        <button type="button" class="im-boton" id="im-bib-importar">Importar los iconos en uso</button>
-        <input type="file" id="im-bib-archivo" accept="image/png,image/jpeg" class="im-oculto" />
-        <span class="im-pista" id="im-bib-anadir-info"></span>
-      </div>
-
       <div id="im-bib-preview" class="im-nuevo-preview im-oculto">
         <img id="im-bib-img" alt="" />
         <div class="im-nuevo-texto">
@@ -210,7 +203,12 @@ function initial() {
     </div>
 
     <div class="im-modal-pie">
-      <span></span>
+      <div class="im-bib-pie-nuevo">
+        <button type="button" class="im-boton" id="im-bib-anadir">Anadir icono a la biblioteca...</button>
+        <button type="button" class="im-boton" id="im-bib-importar">Importar los iconos en uso</button>
+        <input type="file" id="im-bib-archivo" accept="image/png,image/jpeg" class="im-oculto" />
+        <span class="im-pista" id="im-bib-anadir-info"></span>
+      </div>
       <button type="button" class="im-boton" id="im-bib-cerrar">Cerrar</button>
     </div>
   </div>
