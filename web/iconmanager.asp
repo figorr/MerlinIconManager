@@ -136,12 +136,6 @@ function initial() {
       <p class="im-pista">Elige un icono de la biblioteca. Doble clic para aplicarlo.</p>
       <div id="im-galeria"></div>
 
-      <div class="im-nuevo">
-        <button type="button" class="im-boton" id="im-anadir">Anadir icono desde el PC...</button>
-        <input type="file" id="im-archivo" accept="image/png,image/jpeg" class="im-oculto" />
-        <span class="im-pista" id="im-anadir-info"></span>
-      </div>
-
       <div id="im-nuevo-preview" class="im-nuevo-preview im-oculto">
         <img id="im-nuevo-img" alt="" />
         <div class="im-nuevo-texto">
@@ -157,7 +151,11 @@ function initial() {
     </div>
 
     <div class="im-modal-pie">
-      <span></span>
+      <div class="im-bib-pie-nuevo">
+        <button type="button" class="im-boton" id="im-anadir">Anadir icono desde el PC...</button>
+        <input type="file" id="im-archivo" accept="image/png,image/jpeg" class="im-oculto" />
+        <span class="im-pista" id="im-anadir-info"></span>
+      </div>
       <div>
         <button type="button" class="im-boton" id="im-cancelar">Cancelar</button>
         <button type="button" class="im-boton im-principal" id="im-aceptar" disabled="disabled">Aceptar</button>

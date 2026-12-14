@@ -463,14 +463,6 @@
     box-shadow: 0 0 0 1px #fc0 inset;
 }
 
-.im-nuevo {
-    margin-top: 12px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-}
-
 .im-nuevo-preview {
     margin-top: 12px;
     display: flex;
