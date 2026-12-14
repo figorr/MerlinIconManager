@@ -32,7 +32,7 @@
 # -----------------------------------------------------------------------------
 set -u
 
-IM_VERSION='0.5.0'
+IM_VERSION='0.6.0'
 IM_ROOT=${IM_ROOT:-/jffs}
 ICON_DIR=${ICON_DIR:-$IM_ROOT/usericon}
 IM_KEEP=${IM_KEEP:-1}
@@ -205,10 +205,14 @@ copias_utilizables() {
             return 0
             ;;
         /tmp/mnt/*)
-            for m in $(puntos_usb); do
+            montajes_c=$(puntos_usb)
+            [ -n "$montajes_c" ] || return 1
+            for m in /tmp/mnt/*; do
+                [ -d "$m" ] || continue
                 case "$dir_c" in
                     "$m"|"$m"/*)
-                        [ -d "$m" ] && [ -w "$m" ] && return 0
+                        printf '%s\n' "$montajes_c" | grep -qxF "$m" || continue
+                        [ -w "$m" ] && return 0
                         ;;
                 esac
             done
@@ -385,6 +389,22 @@ cmd_restore_web() {
     cmd_restore "$archivo"
 }
 
+# Decodifica una cadena hexadecimal UTF-8 (la usa la WebUI para pasar rutas sin
+# meter caracteres especiales en action_script).
+hex_a_texto() {
+    awk -v h="$1" 'BEGIN {
+        if (length(h) == 0 || length(h) % 2 != 0) exit 1;
+        out = "";
+        for (i = 1; i <= length(h); i += 2) {
+            hi = index("0123456789abcdef", tolower(substr(h, i, 1))) - 1;
+            lo = index("0123456789abcdef", tolower(substr(h, i + 1, 1))) - 1;
+            if (hi < 0 || lo < 0) exit 1;
+            out = out sprintf("%c", hi * 16 + lo);
+        }
+        printf "%s", out;
+    }'
+}
+
 # Muestra o fija la carpeta de copias. 'auto' vuelve a elegir el USB o backups/.
 cmd_backupdir() {
     comprobar_instalado
@@ -406,10 +426,14 @@ cmd_backupdir() {
             ;;
         *)
             nueva=$caso_dir
+            while [ "${nueva%/}" != "$nueva" ] && [ "$nueva" != "/" ]; do
+                nueva=${nueva%/}
+            done
             case "$nueva" in
+                ''|'/') morir "carpeta de copias no valida" ;;
                 /tmp/mnt/*)
                     copias_utilizables "$nueva" || \
-                        morir "ese USB no esta montado o no se puede escribir: $nueva"
+                        morir "ese USB o recurso de red no esta montado o no se puede escribir: $nueva"
                     ;;
             esac
             mkdir -p "$nueva" || morir "no se puede crear $nueva"
@@ -641,6 +665,19 @@ cmd_service_event() {
                     ;;
                 restoreweb_*)
                     cmd_restore_web "${resto#restoreweb_}"
+                    ;;
+                backupdirhex_*)
+                    hex=${resto#backupdirhex_}
+                    if [ -z "$hex" ] || [ ${#hex} -gt 2048 ]; then
+                        err "carpeta no valida: $caso"
+                    else
+                        ruta=$(hex_a_texto "$hex") || ruta=''
+                        case "$ruta" in
+                            ''|*'
+'*) err "carpeta no valida: $caso" ;;
+                            *) cmd_backupdir "$ruta" ;;
+                        esac
+                    fi
                     ;;
                 assign_*)
                     argumentos=${resto#assign_}
@@ -1595,7 +1632,16 @@ cmd_webui_data() {
         printf '"backup":{'
         bdir=$(dir_copias 2>/dev/null)
         bdir_json=$(printf '%s' "$bdir" | tr -d '"\\')
-        printf '"dir":"%s","keep":%s,"files":[' "$bdir_json" "$IM_KEEP"
+        bconf_val=''
+        bauto='true'
+        if [ -f "$BACKUP_CONF" ] && [ -s "$BACKUP_CONF" ]; then
+            bconf_val=$(head -n 1 "$BACKUP_CONF" 2>/dev/null | tr -d '\r')
+            [ -n "$bconf_val" ] && bauto='false'
+        fi
+        bconf_json=$(printf '%s' "$bconf_val" | tr -d '"\\')
+        binterna_json=$(printf '%s' "$BACKUP_DIR" | tr -d '"\\')
+        printf '"dir":"%s","internal":"%s","auto":%s,"conf":"%s","keep":%s,"files":[' \
+            "$bdir_json" "$binterna_json" "$bauto" "$bconf_json" "$IM_KEEP"
         b_lista=$(listar_copias "$bdir")
         if [ -n "$b_lista" ]; then
             printf '%s\n' "$b_lista" | {
@@ -1622,7 +1668,26 @@ cmd_webui_data() {
         else
             printf 'null'
         fi
-        printf '}}\n'
+        printf ',"mounts":['
+        mpri=1
+        if b_montajes=$(puntos_usb) && [ -n "$b_montajes" ]; then
+            for bm in /tmp/mnt/*; do
+                [ -d "$bm" ] || continue
+                [ -w "$bm" ] || continue
+                printf '%s\n' "$b_montajes" | grep -qxF "$bm" || continue
+                bm_json=$(printf '%s' "$bm" | tr -d '"\\')
+                bfst=$(awk -v m="$bm" '$2 == m { print $3; exit }' "$MOUNTS_FILE" 2>/dev/null)
+                case "$bfst" in
+                    cifs|smb*|nfs*) btipo='red' ;;
+                    *) btipo='usb' ;;
+                esac
+                [ $mpri -eq 1 ] || printf ','
+                printf '{"path":"%s","type":"%s","dest":"%s/IconManager"}' \
+                    "$bm_json" "$btipo" "$bm_json"
+                mpri=0
+            done
+        fi
+        printf ']}}\n'
     } > "$tmp"
 
     if ! json_valid "$tmp"; then

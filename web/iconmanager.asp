@@ -221,10 +221,21 @@ function initial() {
     <div class="im-modal-titulo">Copias de seguridad</div>
 
     <div class="im-modal-cuerpo">
-      <p class="im-pista">Carpeta de copias: <span class="im-codigo" id="im-copias-dir"></span></p>
-      <p class="im-pista">Al crear una copia se sustituye la anterior. Para restaurar una copia
-      guardada en el PC, copia el .tar.gz en esa carpeta (por ejemplo desde la unidad de red del
-      USB) y pulsa Actualizar lista.</p>
+      <p class="im-pista">Carpeta de copias actual: <span class="im-codigo" id="im-copias-dir"></span>
+      <span id="im-copias-modo"></span></p>
+
+      <div class="im-copias-destino">
+        <select id="im-copias-montajes" title="Carpetas montadas ahora mismo">
+          <option value="">Elegir carpeta montada...</option>
+        </select>
+        <input type="text" id="im-copias-ruta" autocomplete="off" spellcheck="false" />
+        <button type="button" class="im-boton" id="im-copias-guardar">Guardar</button>
+        <button type="button" class="im-boton" id="im-copias-auto">Automatica</button>
+      </div>
+      <p class="im-pista">Solo se puede usar una carpeta de un USB o recurso de red montado ahora
+      mismo; si se desmonta, las copias vuelven a la carpeta interna hasta que vuelva. Al crear una
+      copia se sustituye la anterior. Para restaurar una copia guardada en el PC, copia el .tar.gz
+      en la carpeta de copias y pulsa Actualizar lista.</p>
 
       <div class="im-acciones">
         <button type="button" class="im-boton im-principal" id="im-copias-crear">Hacer copia ahora</button>

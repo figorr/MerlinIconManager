@@ -430,6 +430,35 @@
     margin-top: 8px;
 }
 
+.im-copias-destino {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.im-copias-destino select {
+    padding: 4px 6px;
+    background: #16202a;
+    border: 1px solid #3d4d5c;
+    color: #e8e8e8;
+    border-radius: 3px;
+    max-width: 220px;
+}
+
+.im-copias-destino input[type="text"] {
+    flex: 1;
+    min-width: 240px;
+    padding: 4px 6px;
+    background: #16202a;
+    border: 1px solid #3d4d5c;
+    color: #e8e8e8;
+    border-radius: 3px;
+    font-family: Consolas, monospace;
+    font-size: 11px;
+}
+
 .im-copias-col-size { width: 90px; }
 .im-copias-col-accion { width: 100px; }
 

@@ -49,9 +49,13 @@
 
     var copiasModal = document.getElementById('im-copias-modal');
     var copiasDir = document.getElementById('im-copias-dir');
+    var copiasModo = document.getElementById('im-copias-modo');
+    var copiasMontajes = document.getElementById('im-copias-montajes');
+    var copiasRuta = document.getElementById('im-copias-ruta');
     var copiasLista = document.getElementById('im-copias-lista');
     var copiasInfo = document.getElementById('im-copias-info');
     var copiasPendiente = '';
+    var destinoPendiente = '';
 
     // --- utilidades ---------------------------------------------------------
 
@@ -108,6 +112,16 @@
         document.body.appendChild(enlace);
         enlace.click();
         document.body.removeChild(enlace);
+    }
+
+    function aHex(texto) {
+        var s = unescape(encodeURIComponent(String(texto)));
+        var salida = '';
+        for (var i = 0; i < s.length; i++) {
+            var h = s.charCodeAt(i).toString(16);
+            salida += h.length < 2 ? '0' + h : h;
+        }
+        return salida;
     }
 
     function enviar(accion, mensaje) {
@@ -443,6 +457,7 @@
         bibModal.className = 'im-modal-oculto';
         copiasInfo.textContent = '';
         copiasPendiente = '';
+        destinoPendiente = '';
         pintarCopias();
         copiasModal.className = '';
     }
@@ -451,11 +466,41 @@
         var info = (datos && datos.backup) || null;
         if (!info) {
             copiasDir.textContent = '(sin datos)';
+            copiasModo.textContent = '';
             copiasLista.innerHTML = '';
             return;
         }
 
         copiasDir.textContent = info.dir || '';
+        var dirActual = String(info.dir || '').replace(/\/+$/, '');
+        var dirFija = String(info.conf || '').replace(/\/+$/, '');
+        if (info.auto) {
+            copiasModo.textContent = ' (automatica)';
+        } else if (dirFija && dirFija !== dirActual) {
+            copiasModo.textContent = ' (la carpeta fija no esta disponible; se usa esta)';
+        } else {
+            copiasModo.textContent = ' (carpeta fija)';
+        }
+
+        copiasRuta.value = info.dir || '';
+        var opciones = ['<option value="">Elegir carpeta montada...</option>'];
+        var montajes = info.mounts || [];
+        for (var j = 0; j < montajes.length; j++) {
+            var m = montajes[j];
+            var etiqueta = (m.type === 'red' ? 'Red: ' : 'USB: ') + m.path;
+            opciones.push('<option value="' + esc(m.dest) + '">' + esc(etiqueta) + '</option>');
+        }
+        if (info.internal) {
+            opciones.push('<option value="' + esc(info.internal) + '">Carpeta interna del addon</option>');
+        }
+        copiasMontajes.innerHTML = opciones.join('');
+        copiasMontajes.value = '';
+        for (var k = 0; k < copiasMontajes.options.length; k++) {
+            if (copiasMontajes.options[k].value && copiasMontajes.options[k].value === info.dir) {
+                copiasMontajes.value = info.dir;
+                break;
+            }
+        }
 
         var lista = info.files || [];
         if (!lista.length) {
@@ -496,6 +541,26 @@
         cargar();
     }
 
+    function guardarDestino() {
+        var ruta = copiasRuta.value.replace(/^\s+|\s+$/g, '').replace(/\/+$/, '');
+        if (!ruta) {
+            copiasInfo.textContent = 'Escribe una carpeta de destino.';
+            return;
+        }
+        copiasRuta.value = ruta;
+        destinoPendiente = ruta;
+        copiasPendiente = 'destino';
+        copiasInfo.textContent = 'Guardando carpeta...';
+        enviar('start_IconManager_backupdirhex_' + aHex(ruta), 'Guardando la carpeta de copias');
+    }
+
+    function volverAutomatica() {
+        copiasPendiente = 'auto';
+        destinoPendiente = '';
+        copiasInfo.textContent = 'Volviendo a automatico...';
+        enviar('start_IconManager_backupdirhex_' + aHex('auto'), 'Volviendo a la carpeta automatica');
+    }
+
     function restaurarCopia(nombre) {
         if (!nombre) {
             return;
@@ -531,6 +596,19 @@
                 copiasInfo.textContent = 'Descarga iniciada: ' + (info.download.name || 'copia');
             } else {
                 copiasInfo.textContent = 'No se pudo preparar la descarga.';
+            }
+        } else if (que === 'destino') {
+            var guardada = String(info.conf || '').replace(/\/+$/, '');
+            if (guardada && guardada === destinoPendiente) {
+                copiasInfo.textContent = 'Carpeta guardada: ' + (info.dir || guardada);
+            } else {
+                copiasInfo.textContent = 'No se pudo guardar: comprueba que la carpeta esta montada y se puede escribir.';
+            }
+        } else if (que === 'auto') {
+            if (info.auto) {
+                copiasInfo.textContent = 'Carpeta automatica: ' + (info.dir || '?');
+            } else {
+                copiasInfo.textContent = 'No se pudo volver a automatico.';
             }
         }
     }
@@ -707,6 +785,14 @@
     document.getElementById('im-copias-crear').addEventListener('click', crearCopia);
     document.getElementById('im-copias-pc').addEventListener('click', descargarCopiaPC);
     document.getElementById('im-copias-refrescar').addEventListener('click', refrescarCopias);
+    document.getElementById('im-copias-guardar').addEventListener('click', guardarDestino);
+    document.getElementById('im-copias-auto').addEventListener('click', volverAutomatica);
+    copiasMontajes.addEventListener('change', function () {
+        if (this.value) {
+            copiasRuta.value = this.value;
+            copiasInfo.textContent = '';
+        }
+    });
     copiasLista.addEventListener('click', function (evento) {
         var boton = evento.target;
         while (boton && !(boton.className && boton.className.indexOf('im-copias-restaurar') >= 0)) {
