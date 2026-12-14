@@ -67,6 +67,10 @@ publishes the tab.
 Then open **Addons → IconManager**. If the tab does not show up, reload with
 Ctrl+F5; the installer also prints a direct link (`/user/userN.asp`).
 
+The addon republishes its page and menu entry at every boot from
+`services-start`. If another addon has taken that `userN.asp` slot, it picks the
+next free one.
+
 Options:
 
 ```sh

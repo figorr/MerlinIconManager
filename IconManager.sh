@@ -32,7 +32,7 @@
 # -----------------------------------------------------------------------------
 set -u
 
-IM_VERSION='0.9.3'
+IM_VERSION='0.9.4'
 IM_ROOT=${IM_ROOT:-/jffs}
 ICON_DIR=${ICON_DIR:-$IM_ROOT/usericon}
 IM_KEEP=${IM_KEEP:-1}
@@ -646,6 +646,14 @@ cmd_start() {
     comprobar_instalado
     mkdir -p "$ADDON_DIR" "$BACKUP_DIR" 2>/dev/null
     date > "$ADDON_DIR/.running" 2>/dev/null
+
+    # En cada arranque /www se vacia: volver a publicar la pagina y el menu.
+    # Si otro addon ha ocupado el hueco anterior, se elige uno libre.
+    if [ -d "$WEB_DIR" ] && [ -f "$ADDON_DIR/web/iconmanager.asp" ]; then
+        cmd_webui_mount --menu >/dev/null 2>&1 || \
+            aviso "no se pudo volver a publicar la pestana al arrancar"
+    fi
+
     log "IconManager $IM_VERSION activo"
 }
 

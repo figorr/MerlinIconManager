@@ -126,15 +126,41 @@
         return salida;
     }
 
+    // La respuesta de start_apply.htm en el iframe oculto muestra la capa de
+    // "Completado" del firmware y espera una recarga que ya no hacemos. La
+    // ocultamos al recibir la respuesta y al refrescar los datos.
+    function ocultarCarga() {
+        if (typeof hideLoading === 'function') {
+            try { hideLoading(); } catch (e) { }
+        }
+        var capa = document.getElementById('Loading');
+        if (capa) {
+            capa.style.visibility = 'hidden';
+            capa.style.display = 'none';
+        }
+        if (document.documentElement) {
+            document.documentElement.style.overflow = '';
+        }
+    }
+
+    var accionEnCurso = false;
+
     function enviar(accion, mensaje) {
         document.form.action_script.value = accion;
         // next_page/current_page vacios: si no, el firmware recarga la pagina
         // al terminar la accion y se cierran los modales.
         document.form.next_page.value = '';
         document.form.current_page.value = '';
+        accionEnCurso = true;
         document.form.submit();
         avisar(mensaje + '... esperando al router');
-        window.setTimeout(cargar, 3000);
+        window.setTimeout(function () {
+            if (accionEnCurso) {
+                accionEnCurso = false;
+                ocultarCarga();
+                cargar();
+            }
+        }, 3000);
     }
 
     // --- datos --------------------------------------------------------------
@@ -221,6 +247,7 @@
     }
 
     function trasCargar() {
+        ocultarCarga();
         pintar();
         refrescarModalAbierto();
         atenderCopias();
@@ -989,6 +1016,19 @@
     cuadroBuscar.addEventListener('input', function () { if (datos) { pintar(); } });
     cuadroFiltro.addEventListener('change', function () { if (datos) { pintar(); } });
     document.getElementById('im-recargar').addEventListener('click', cargar);
+
+    var marcoOculto = document.getElementById('hidden_frame');
+    if (marcoOculto) {
+        marcoOculto.addEventListener('load', function () {
+            window.setTimeout(function () {
+                ocultarCarga();
+                if (accionEnCurso) {
+                    accionEnCurso = false;
+                    cargar();
+                }
+            }, 150);
+        });
+    }
 
     // initial() de la pagina llama a imIniciar() despues de dibujar el menu.
     // Si initial() falla antes por scripts del firmware, se arranca igualmente
