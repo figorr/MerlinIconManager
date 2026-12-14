@@ -1,8 +1,8 @@
 # IconManager for Asuswrt-Merlin
 
 Custom client icons for the router's **Network Map**: pick a brand icon per
-device, keep your own icon library with your own names, and change them from
-the WebUI without touching DHCP or nvram.
+device, keep your own visual icon library, and change them from the WebUI
+without touching DHCP or nvram.
 
 It adds its own tab next to the stock pages and uses the same mechanism the
 firmware already uses for user icons, so the router keeps working exactly as
@@ -21,8 +21,10 @@ The WebUI and the code comments are in Spanish.
 ## What it does
 
 - **Per-device icons.** One list of your clients; click a row and pick an icon.
-- **A real library.** Icons live in `/jffs/addons/IconManager.d/icons` with the
-  name you choose, not taken from the device hostname.
+- **A real library.** Icons live in `/jffs/addons/IconManager.d/icons`; each one
+  is named after the file you upload, but the WebUI shows only the image.
+- **See who uses each icon.** Select an icon in the library to list the devices
+  that have it, with their name and MAC.
 - **Add icons from your PC.** PNG or JPEG from your computer, resized to
   85x85 in the browser before uploading.
 - **No duplicate images.** Every icon is stored once and referenced by the MD5
@@ -81,8 +83,10 @@ There is no `nvram set` anywhere in the code.
 **Click a device** → pick an icon from the library, or add one from your PC.
 That window does nothing else.
 
-**Editar biblioteca** (above the list) → manage the library: rename, replace
-the image, delete, and add icons that are not tied to any device.
+**Editar biblioteca** (above the list) → click an icon to see which devices use
+it, delete it, or add icons that are not tied to any device. The library shows
+images, not names; to change an icon, add the new image, assign it to those
+devices and delete the old one.
 
 ## Commands
 
@@ -115,7 +119,9 @@ That removes the hooks, the page and the addon. **Your icons stay** in
 - `usericon_md5.json` stores the MD5 of each `.log`; it is regenerated
   atomically after every change.
 - The library is a folder of `<name>.log` files plus `index.json`, which maps
-  the MD5 to the visible name. Renaming does not move or copy any image.
+  the MD5 to an internal name taken from the uploaded file. The WebUI shows only
+  the image and the devices using it; renaming from the command line does not
+  move or copy any image.
 - Actions go through `action_script=start_IconManager_<action>`, the same route
   every Merlin addon uses.
 - Icons added without a device use the fake MAC `000000000000`; the script

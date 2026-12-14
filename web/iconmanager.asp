@@ -143,11 +143,7 @@ function initial() {
       <div id="im-nuevo-preview" class="im-nuevo-preview im-oculto">
         <img id="im-nuevo-img" alt="" />
         <div class="im-nuevo-texto">
-          <p>Convertido a 85x85. Ponle un nombre para la biblioteca y subelo: se guarda
-          y se aplica a este dispositivo.</p>
-          <label class="im-campo">Nombre:
-            <input type="text" id="im-nuevo-nombre" maxlength="40" />
-          </label>
+          <p>Convertido a 85x85. Se guarda en la biblioteca y se aplica a este dispositivo.</p>
           <div class="im-acciones">
             <button type="button" class="im-boton im-principal" id="im-subir">Subir y aplicar</button>
             <button type="button" class="im-boton" id="im-descargar">Descargar .log</button>
@@ -173,21 +169,22 @@ function initial() {
     <div class="im-modal-titulo">Biblioteca de iconos</div>
 
     <div class="im-modal-cuerpo">
-      <p class="im-pista">Selecciona un icono para renombrarlo, sustituir la imagen o eliminarlo.
-      Vuelve a pulsarlo para quitar la seleccion.</p>
+      <p class="im-pista">Pulsa un icono para ver que equipos lo usan o eliminarlo
+      de la biblioteca. Vuelve a pulsarlo para quitar la seleccion.</p>
       <div id="im-bib-galeria"></div>
 
       <div id="im-bib-acciones" class="im-bib-acciones im-oculto">
-        <label class="im-campo">Nombre:
-          <input type="text" id="im-bib-nombre" maxlength="40" />
-        </label>
-        <div class="im-acciones">
-          <button type="button" class="im-boton im-principal" id="im-bib-guardar">Renombrar</button>
-          <button type="button" class="im-boton" id="im-bib-sustituir">Sustituir imagen...</button>
-          <input type="file" id="im-bib-sustituir-archivo" accept="image/png,image/jpeg" class="im-oculto" />
-          <button type="button" class="im-boton" id="im-bib-eliminar">Eliminar</button>
+        <div class="im-editor-fila">
+          <img id="im-bib-vista" alt="" />
+          <div class="im-editor-datos">
+            <p class="im-editor-titulo" id="im-bib-uso"></p>
+            <div class="im-bib-equipos" id="im-bib-equipos"></div>
+            <div class="im-acciones">
+              <button type="button" class="im-boton" id="im-bib-eliminar">Eliminar de la biblioteca</button>
+            </div>
+            <span class="im-pista" id="im-bib-info"></span>
+          </div>
         </div>
-        <span class="im-pista" id="im-bib-info"></span>
       </div>
 
       <div class="im-nuevo">
@@ -200,10 +197,7 @@ function initial() {
       <div id="im-bib-preview" class="im-nuevo-preview im-oculto">
         <img id="im-bib-img" alt="" />
         <div class="im-nuevo-texto">
-          <p>Convertido a 85x85. Ponle un nombre y subelo a la biblioteca.</p>
-          <label class="im-campo">Nombre:
-            <input type="text" id="im-bib-nombre-nuevo" maxlength="40" />
-          </label>
+          <p>Convertido a 85x85. Se guarda en la biblioteca para asignarlo cuando quieras.</p>
           <div class="im-acciones">
             <button type="button" class="im-boton im-principal" id="im-bib-subir">Subir a la biblioteca</button>
             <button type="button" class="im-boton" id="im-bib-descargar">Descargar .log</button>

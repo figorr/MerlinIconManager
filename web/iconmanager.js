@@ -11,10 +11,9 @@
     var dispositivo = null;
     var seleccion = '';
     var nuevoDatos = '';
-    var nuevoNombre = 'icono.log';
+    var nuevoBase = 'icono';
     var bibDatos = '';
-    var bibNombre = 'icono.log';
-    var bibSustituto = null;
+    var bibBase = 'icono';
 
     var cuerpo = document.getElementById('im-cuerpo');
     var cuadroBuscar = document.getElementById('im-buscar');
@@ -33,20 +32,19 @@
     var previewImg = document.getElementById('im-nuevo-img');
     var infoAnadir = document.getElementById('im-anadir-info');
     var infoDescarga = document.getElementById('im-descarga-info');
-    var campoNombre = document.getElementById('im-nuevo-nombre');
 
     var bibModal = document.getElementById('im-biblioteca-modal');
     var bibGaleria = document.getElementById('im-bib-galeria');
     var bibAcciones = document.getElementById('im-bib-acciones');
-    var bibNombreCampo = document.getElementById('im-bib-nombre');
+    var bibVista = document.getElementById('im-bib-vista');
+    var bibUso = document.getElementById('im-bib-uso');
+    var bibEquipos = document.getElementById('im-bib-equipos');
     var bibInfo = document.getElementById('im-bib-info');
     var bibArchivo = document.getElementById('im-bib-archivo');
     var bibAnadirInfo = document.getElementById('im-bib-anadir-info');
     var bibPreview = document.getElementById('im-bib-preview');
     var bibImg = document.getElementById('im-bib-img');
-    var bibNombreNuevo = document.getElementById('im-bib-nombre-nuevo');
     var bibDescargaInfo = document.getElementById('im-bib-descarga-info');
-    var bibSustitutoArchivo = document.getElementById('im-bib-sustituir-archivo');
 
     // --- utilidades ---------------------------------------------------------
 
@@ -179,19 +177,18 @@
     // --- galerias -----------------------------------------------------------
 
     function tarjeta(icono) {
-        var etiqueta = icono.label || 'Sin nombre';
         var cuantos = icono.count || 0;
         var texto = cuantos === 0 ? '' : (cuantos === 1 ? '1 equipo' : cuantos + ' equipos');
 
-        return '<div class="im-ficha" data-id="' + esc(icono.id) + '">' +
+        return '<div class="im-ficha" data-id="' + esc(icono.id) + '" title="' +
+            esc(texto || 'Sin equipos') + '">' +
             '<img alt="" src="' + esc(icono.data) + '" />' +
-            '<div class="im-nombre">' + esc(etiqueta) + '</div>' +
             '<div class="im-datos">' + texto + '</div>' +
             '</div>';
     }
 
     function pintarGaleria(contenedor) {
-        var lista = datos.icons || [];
+        var lista = (datos && datos.icons) || [];
 
         if (!lista.length) {
             contenedor.innerHTML = '<p class="im-vacia">Todavia no hay ningun icono en la ' +
@@ -221,7 +218,7 @@
     }
 
     function iconoPorId(id) {
-        var lista = datos.icons || [];
+        var lista = (datos && datos.icons) || [];
         for (var i = 0; i < lista.length; i++) {
             if (lista[i].id === id) {
                 return lista[i];
@@ -237,11 +234,11 @@
         dispositivo = equipo;
         seleccion = '';
         nuevoDatos = '';
+        nuevoBase = 'icono';
         preview.className = 'im-nuevo-preview im-oculto';
         infoAnadir.textContent = '';
         infoDescarga.textContent = '';
         campoArchivo.value = '';
-        campoNombre.value = '';
 
         modalTitulo.textContent = 'Icono para ' + (equipo.host || macBonita(equipo.mac)) +
             ' (' + macBonita(equipo.mac) + ')';
@@ -274,16 +271,50 @@
         dispositivo = null;
         seleccion = '';
         bibDatos = '';
+        bibBase = 'icono';
         bibPreview.className = 'im-nuevo-preview im-oculto';
         bibAnadirInfo.textContent = '';
         bibInfo.textContent = '';
         bibArchivo.value = '';
-        bibNombreNuevo.value = '';
-        bibSustitutoArchivo.value = '';
+        bibEquipos.innerHTML = '';
 
         bibAcciones.className = 'im-bib-acciones im-oculto';
         pintarGaleria(bibGaleria);
         bibModal.className = '';
+    }
+
+    function equiposDeIcono(id) {
+        var lista = (datos && datos.devices) || [];
+        var salida = [];
+        for (var i = 0; i < lista.length; i++) {
+            if (lista[i].current === id) {
+                salida.push(lista[i]);
+            }
+        }
+        return salida;
+    }
+
+    function pintarUso(id) {
+        var icono = iconoPorId(id);
+        var equipos = equiposDeIcono(id);
+
+        if (icono) {
+            bibVista.src = icono.data;
+        }
+
+        bibUso.textContent = equipos.length === 0
+            ? 'Ningun equipo usa este icono'
+            : (equipos.length === 1 ? '1 equipo usa este icono'
+                : equipos.length + ' equipos usan este icono');
+
+        var html = [];
+        for (var i = 0; i < equipos.length; i++) {
+            html.push('<div class="im-bib-equipo">' +
+                '<span class="im-bib-equipo-host">' + esc(equipos[i].host || '(sin nombre)') + '</span>' +
+                '<span class="im-bib-equipo-mac">' + esc(macBonita(equipos[i].mac)) + '</span>' +
+                '</div>');
+        }
+        bibEquipos.innerHTML = html.join('');
     }
 
     function elegirBiblioteca(id) {
@@ -297,29 +328,9 @@
 
         seleccion = id;
         marcar(bibGaleria, id);
-
-        var icono = iconoPorId(id);
-        if (!icono) {
-            return;
-        }
-
-        bibNombreCampo.value = icono.label || '';
-        bibInfo.textContent = (icono.count || 0) + ' equipo(s) usan este icono';
+        pintarUso(id);
+        bibInfo.textContent = '';
         bibAcciones.className = 'im-bib-acciones';
-    }
-
-    function renombrarBiblioteca() {
-        if (!seleccion) {
-            return;
-        }
-        var nombre = limpiarNombre(bibNombreCampo.value);
-        if (!nombre) {
-            bibInfo.textContent = 'El nombre no puede estar vacio.';
-            return;
-        }
-        var suma = seleccion;
-        cerrarModales();
-        enviar('start_IconManager_rename_' + suma + '_' + nombre, 'Renombrando a ' + nombre);
     }
 
     function eliminarBiblioteca() {
@@ -327,10 +338,9 @@
             return;
         }
         var icono = iconoPorId(seleccion);
-        var nombre = (icono && icono.label) ? icono.label : 'este icono';
         var cuantos = icono ? (icono.count || 0) : 0;
 
-        var texto = 'Eliminar "' + nombre + '" de la biblioteca?';
+        var texto = 'Eliminar este icono de la biblioteca?';
         if (cuantos > 0) {
             texto += '\n\n' + cuantos + ' equipo(s) lo usan. Conservaran su copia; ' +
                 'solo desaparece de la biblioteca.';
@@ -341,30 +351,7 @@
 
         var suma = seleccion;
         cerrarModales();
-        enviar('start_IconManager_forget_' + suma, 'Eliminando ' + nombre);
-    }
-
-    function sustituirBiblioteca() {
-        if (!seleccion) {
-            return;
-        }
-        bibSustitutoArchivo.click();
-    }
-
-    function alElegirSustituto() {
-        var archivo = bibSustitutoArchivo.files && bibSustitutoArchivo.files[0];
-        if (!archivo || !seleccion) {
-            return;
-        }
-
-        var icono = iconoPorId(seleccion);
-        var nombre = limpiarNombre(bibNombreCampo.value) || (icono ? icono.label : 'icono');
-
-        leerImagen(archivo, function (datosNuevos) {
-            document.form.custom_usericon.value = MAC_BIBLIOTECA + '>' + datosNuevos;
-            cerrarModales();
-            enviar('start_IconManager_libraryadd_' + nombre, 'Sustituyendo ' + nombre);
-        }, bibInfo);
+        enviar('start_IconManager_forget_' + suma, 'Eliminando el icono de la biblioteca');
     }
 
     // --- anadir desde el PC -------------------------------------------------
@@ -410,8 +397,7 @@
     function previsualizarDispositivo(archivo) {
         leerImagen(archivo, function (datosNuevos, base) {
             nuevoDatos = datosNuevos;
-            nuevoNombre = base + '.log';
-            campoNombre.value = base;
+            nuevoBase = base || 'icono';
             previewImg.src = datosNuevos;
             preview.className = 'im-nuevo-preview';
             infoAnadir.textContent = '';
@@ -423,24 +409,18 @@
         if (!dispositivo || !nuevoDatos) {
             return;
         }
-        var nombre = limpiarNombre(campoNombre.value);
-        if (!nombre) {
-            infoDescarga.textContent = 'Pon un nombre al icono.';
-            return;
-        }
 
         document.form.custom_usericon.value = dispositivo.mac + '>' + nuevoDatos;
         var mac = dispositivo.mac;
         cerrarModales();
-        enviar('start_IconManager_adopt_' + mac + '_' + nombre,
-            'Subiendo "' + nombre + '" a ' + macBonita(mac));
+        enviar('start_IconManager_adopt_' + mac + '_' + nuevoBase,
+            'Subiendo el icono a ' + macBonita(mac));
     }
 
     function previsualizarBiblioteca(archivo) {
         leerImagen(archivo, function (datosNuevos, base) {
             bibDatos = datosNuevos;
-            bibNombre = base + '.log';
-            bibNombreNuevo.value = base;
+            bibBase = base || 'icono';
             bibImg.src = datosNuevos;
             bibPreview.className = 'im-nuevo-preview';
             bibAnadirInfo.textContent = '';
@@ -452,15 +432,10 @@
         if (!bibDatos) {
             return;
         }
-        var nombre = limpiarNombre(bibNombreNuevo.value);
-        if (!nombre) {
-            bibDescargaInfo.textContent = 'Pon un nombre al icono.';
-            return;
-        }
 
         document.form.custom_usericon.value = MAC_BIBLIOTECA + '>' + bibDatos;
         cerrarModales();
-        enviar('start_IconManager_libraryadd_' + nombre, 'Subiendo "' + nombre + '" a la biblioteca');
+        enviar('start_IconManager_libraryadd_' + bibBase, 'Subiendo el icono a la biblioteca');
     }
 
     function descargar(datosNuevos, nombreArchivo, destinoInfo) {
@@ -544,17 +519,14 @@
 
     document.getElementById('im-biblioteca').addEventListener('click', abrirBiblioteca);
     document.getElementById('im-bib-cerrar').addEventListener('click', cerrarModales);
-    document.getElementById('im-bib-guardar').addEventListener('click', renombrarBiblioteca);
     document.getElementById('im-bib-eliminar').addEventListener('click', eliminarBiblioteca);
-    document.getElementById('im-bib-sustituir').addEventListener('click', sustituirBiblioteca);
-    bibSustitutoArchivo.addEventListener('change', alElegirSustituto);
 
     document.getElementById('im-bib-anadir').addEventListener('click', function () {
         bibArchivo.click();
     });
     document.getElementById('im-bib-importar').addEventListener('click', function () {
-        if (!window.confirm('Copiar a la biblioteca los iconos que ya usan los equipos, ' +
-            'con nombres genericos? Luego puedes renombrarlos.')) {
+        if (!window.confirm('Copiar a la biblioteca los iconos que ya usan los equipos?\n\n' +
+            'Cada imagen se guarda una sola vez.')) {
             return;
         }
         cerrarModales();
@@ -565,7 +537,7 @@
     });
     document.getElementById('im-bib-subir').addEventListener('click', subirBiblioteca);
     document.getElementById('im-bib-descargar').addEventListener('click', function () {
-        descargar(bibDatos, bibNombre, bibDescargaInfo);
+        descargar(bibDatos, bibBase + '.log', bibDescargaInfo);
     });
 
     document.getElementById('im-anadir').addEventListener('click', function () {
@@ -576,7 +548,7 @@
     });
     document.getElementById('im-subir').addEventListener('click', subirDispositivo);
     document.getElementById('im-descargar').addEventListener('click', function () {
-        descargar(nuevoDatos, nuevoNombre, infoDescarga);
+        descargar(nuevoDatos, nuevoBase + '.log', infoDescarga);
     });
 
     document.getElementById('im-cancelar').addEventListener('click', cerrarModales);

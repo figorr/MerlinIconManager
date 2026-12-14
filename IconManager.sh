@@ -29,7 +29,7 @@
 # -----------------------------------------------------------------------------
 set -u
 
-IM_VERSION='0.1.0'
+IM_VERSION='0.2.0'
 IM_ROOT=${IM_ROOT:-/jffs}
 ICON_DIR=${ICON_DIR:-$IM_ROOT/usericon}
 IM_KEEP=${IM_KEEP:-10}
@@ -720,7 +720,31 @@ cmd_forget() {
     log "icono eliminado de la biblioteca"
 }
 
-# Quita el icono propio de una MAC.
+# Devuelve el fichero de la biblioteca que ya contiene ese MD5, si existe.
+# Sirve para no guardar dos veces la misma imagen con nombres distintos.
+archivo_con_md5() {
+    for f in "$ICONS_DIR"/*.log; do
+        [ -f "$f" ] || continue
+        [ "$(md5_de "$f")" = "$1" ] && { printf '%s\n' "$f"; return 0; }
+    done
+    return 1
+}
+
+# Nombre libre para una imagen nueva: base, base-2, base-3...
+# Se usa por dentro; la WebUI no muestra los nombres.
+nombre_libre() {
+    base=$1
+    suma=$2
+    n=1
+    propuesta=$base
+    while [ -f "$ICONS_DIR/$propuesta.log" ]; do
+        [ "$(md5_de "$ICONS_DIR/$propuesta.log")" = "$suma" ] && break
+        n=$((n + 1))
+        propuesta="$base-$n"
+    done
+    printf '%s\n' "$propuesta"
+}
+
 # Copia a la biblioteca los iconos que ya usan los equipos, con nombre generico.
 cmd_library_import() {
     preparar_indice
@@ -741,7 +765,7 @@ cmd_library_import() {
         h=$(md5_de "$f")
         grep -q "^$h$" "$lista" && continue
 
-        nombre="icono-$(printf '%s' "$h" | cut -c1-6)"
+        nombre=$(nombre_libre "icono-$(printf '%s' "$h" | cut -c1-6)" "$h")
         cp -f "$f" "$ICONS_DIR/$nombre.log" || continue
         json_set "$ICONS_INDEX" "$h" "$nombre" || aviso "no se pudo guardar el nombre de $nombre"
         printf '%s\n' "$h" >> "$lista"
@@ -755,23 +779,29 @@ cmd_library_import() {
 # Anade a la biblioteca el icono que el firmware dejo en la MAC ficticia.
 cmd_library_add() {
     [ $# -eq 1 ] || morir "uso interno: libraryadd <nombre>"
-    nombre=$(limpiar_nombre "$1")
-    [ -n "$nombre" ] || morir "nombre vacio"
+    base=$(limpiar_nombre "$1")
+    [ -n "$base" ] || base='icono'
 
     origen="$ICON_DIR/000000000000.log"
     [ -f "$origen" ] || morir "el firmware no ha guardado el icono de biblioteca"
 
     mkdir -p "$ICONS_DIR" || morir "no se puede crear $ICONS_DIR"
-    cp -f "$origen" "$ICONS_DIR/$nombre.log" || morir "no se pudo copiar a la biblioteca"
+    h=$(md5_de "$origen")
+    [ -n "$h" ] || morir "no se pudo calcular el MD5 del icono"
 
-    h=$(md5_de "$ICONS_DIR/$nombre.log")
-    preparar_indice
-    json_set "$ICONS_INDEX" "$h" "$nombre" || aviso "no se pudo guardar el nombre en el indice"
+    existente=$(archivo_con_md5 "$h") || existente=''
+    if [ -n "$existente" ]; then
+        log "ese icono ya estaba en la biblioteca"
+    else
+        nombre=$(nombre_libre "$base" "$h")
+        cp -f "$origen" "$ICONS_DIR/$nombre.log" || morir "no se pudo copiar a la biblioteca"
+        preparar_indice
+        json_set "$ICONS_INDEX" "$h" "$nombre" || aviso "no se pudo guardar el nombre en el indice"
+        log "icono anadido a la biblioteca"
+    fi
 
     rm -f "$origen"
     ICON_ROOT="$ICON_DIR" sh "$ADDON_DIR/iconctl.sh" del 000000000000 >/dev/null 2>&1 || true
-
-    log "icono '$nombre' anadido a la biblioteca"
 }
 
 # Quita el icono propio de una MAC.
@@ -828,36 +858,39 @@ buscar_md5() {
     return 1
 }
 
-etiqueta_icono() {
-    h=$1
-    nombre=$(json_get "$ICONS_INDEX" "$h" 2>/dev/null)
-    printf '%s\n' "$nombre"
-}
-
 # Recoge el icono que el firmware acaba de escribir para una MAC y lo guarda
-# en la biblioteca con un nombre. Usado tras subir desde la WebUI.
+# en la biblioteca. Usado tras subir desde la WebUI.
 cmd_adopt() {
     [ $# -eq 2 ] || morir "uso interno: adopt <MAC> <nombre>"
     mac=$(normalizar_mac "$1")
     mac_valida "$mac" || morir "MAC no valida: $1"
 
-    nombre=$(limpiar_nombre "$2")
-    [ -n "$nombre" ] || morir "nombre de icono vacio"
+    base=$(limpiar_nombre "$2")
+    [ -n "$base" ] || base='icono'
 
     archivo="$ICON_DIR/$mac.log"
     [ -f "$archivo" ] || morir "el firmware no ha guardado el icono de $mac"
 
     mkdir -p "$ICONS_DIR" || morir "no se puede crear $ICONS_DIR"
-    cp -f "$archivo" "$ICONS_DIR/$nombre.log" || morir "no se pudo copiar a la biblioteca"
+    h=$(md5_de "$archivo")
+    [ -n "$h" ] || morir "no se pudo calcular el MD5 del icono"
 
-    h=$(md5_de "$ICONS_DIR/$nombre.log")
-    preparar_indice
-    json_set "$ICONS_INDEX" "$h" "$nombre" || aviso "no se pudo guardar el nombre en el indice"
+    existente=$(archivo_con_md5 "$h") || existente=''
+    if [ -n "$existente" ]; then
+        destino=$existente
+    else
+        nombre=$(nombre_libre "$base" "$h")
+        destino="$ICONS_DIR/$nombre.log"
+        cp -f "$archivo" "$destino" || morir "no se pudo copiar a la biblioteca"
 
-    ICON_ROOT="$ICON_DIR" sh "$ADDON_DIR/iconctl.sh" set-log "$mac" "$ICONS_DIR/$nombre.log" >/dev/null || \
+        preparar_indice
+        json_set "$ICONS_INDEX" "$h" "$nombre" || aviso "no se pudo guardar el nombre en el indice"
+    fi
+
+    ICON_ROOT="$ICON_DIR" sh "$ADDON_DIR/iconctl.sh" set-log "$mac" "$destino" >/dev/null || \
         morir "no se pudo actualizar usericon_md5.json"
 
-    log "$mac: icono '$nombre' subido y aplicado"
+    log "$mac: icono subido y aplicado"
 }
 
 cmd_unassign() {
@@ -1176,7 +1209,7 @@ cmd_webui_data() {
                         tiene='true'
                         imagen=$(tr -d '\n\r' < "$ICON_DIR/$limpia.log")
                         hm=$(md5_de "$ICON_DIR/$limpia.log")
-                        actual=$(awk -v h="$hm" '$1 == h { print $2; exit }' "$mapa_iconos")
+                        actual=$(awk -v h="$hm" '$1 == h { print $1; exit }' "$mapa_iconos")
                         printf '%s %s\n' "$hm" "$host" >> "$usos_iconos"
                     fi
 
@@ -1207,15 +1240,13 @@ cmd_webui_data() {
             printf '%s\n' "$h" >> "$vistos"
 
             datos=$(tr -d '\n\r' < "$f")
-            etiqueta=$(json_get "$ICONS_INDEX" "$h" 2>/dev/null)
-            [ -n "$etiqueta" ] || etiqueta=$(basename "$f" .log)
             cuantos=$(grep -c "^$h " "$usos_iconos" 2>/dev/null | tr -d ' ')
             [ -n "$cuantos" ] || cuantos=0
 
             puente=''
             [ $pri -eq 1 ] || puente=','
-            printf '%s{"id":"%s","label":"%s","count":%s,"data":"%s"}' \
-                "$puente" "$h" "$etiqueta" "$cuantos" "$datos"
+            printf '%s{"id":"%s","count":%s,"data":"%s"}' \
+                "$puente" "$h" "$cuantos" "$datos"
             pri=0
         done
 
