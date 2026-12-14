@@ -143,23 +143,17 @@
         }
     }
 
-    var accionEnCurso = false;
-
     function enviar(accion, mensaje) {
         document.form.action_script.value = accion;
         // next_page/current_page vacios: si no, el firmware recarga la pagina
         // al terminar la accion y se cierran los modales.
         document.form.next_page.value = '';
         document.form.current_page.value = '';
-        accionEnCurso = true;
         document.form.submit();
         avisar(mensaje + '... esperando al router');
         window.setTimeout(function () {
-            if (accionEnCurso) {
-                accionEnCurso = false;
-                ocultarCarga();
-                cargar();
-            }
+            ocultarCarga();
+            cargar();
         }, 3000);
     }
 
@@ -1011,13 +1005,7 @@
     var marcoOculto = document.getElementById('hidden_frame');
     if (marcoOculto) {
         marcoOculto.addEventListener('load', function () {
-            window.setTimeout(function () {
-                ocultarCarga();
-                if (accionEnCurso) {
-                    accionEnCurso = false;
-                    cargar();
-                }
-            }, 150);
+            window.setTimeout(ocultarCarga, 100);
         });
     }
 
