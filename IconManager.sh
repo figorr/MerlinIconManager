@@ -32,7 +32,7 @@
 # -----------------------------------------------------------------------------
 set -u
 
-IM_VERSION='0.9.0'
+IM_VERSION='0.9.1'
 IM_ROOT=${IM_ROOT:-/jffs}
 ICON_DIR=${ICON_DIR:-$IM_ROOT/usericon}
 IM_KEEP=${IM_KEEP:-1}
@@ -100,7 +100,12 @@ iconctl() {
 
 ultimo_byte() {
     if [ -s "$1" ]; then
-        xxd -p -s $(($(wc -c < "$1") - 1)) -l 1 "$1" | tr -d '\n'
+        # 0a si el fichero termina en salto de linea. Sin xxd/od: tail + wc.
+        if [ "$(tail -c 1 "$1" 2>/dev/null | wc -l | tr -d ' ')" = "1" ]; then
+            echo 0a
+        else
+            echo otro
+        fi
     else
         echo ''
     fi
@@ -1785,14 +1790,12 @@ cmd_webui_mount() {
     [ -f "$ADDON_DIR/web/iconmanager.asp" ] || morir "faltan los ficheros web en $ADDON_DIR/web"
 
     # El firmware anuncia el soporte de addons con am_addons en rc_support.
-    if command -v nvram >/dev/null 2>&1; then
-        soporte=$(nvram get rc_support 2>/dev/null || echo '')
-        if [ -n "$soporte" ]; then
-            case "$soporte" in
-                *am_addons*) : ;;
-                *) aviso "el firmware no anuncia am_addons; la integracion podria no funcionar" ;;
-            esac
-        fi
+    soporte=$(nvram get rc_support 2>/dev/null || true)
+    if [ -n "$soporte" ]; then
+        case "$soporte" in
+            *am_addons*) : ;;
+            *) aviso "el firmware no anuncia am_addons; la integracion podria no funcionar" ;;
+        esac
     fi
 
     # helper.sh del firmware elige el primer hueco libre; si no esta, se busca.

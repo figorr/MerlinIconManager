@@ -98,9 +98,9 @@ fi
 # --- requisitos --------------------------------------------------------------
 
 tiene_curl=0
-command -v curl >/dev/null 2>&1 && tiene_curl=1
+which curl >/dev/null 2>&1 && tiene_curl=1
 tiene_wget=0
-command -v wget >/dev/null 2>&1 && tiene_wget=1
+which wget >/dev/null 2>&1 && tiene_wget=1
 
 echo ""
 echo "IconManager - comprobando el router"
@@ -122,9 +122,7 @@ fi
 
 # JFFS con scripts: sin esto el addon no arranca ni hay donde escribir.
 jffs=''
-if command -v nvram >/dev/null 2>&1; then
-    jffs=$(nvram get jffs2_scripts 2>/dev/null || echo '')
-fi
+jffs=$(nvram get jffs2_scripts 2>/dev/null || echo '')
 case "$jffs" in
     0)
         if [ "$forzar" -eq 1 ]; then

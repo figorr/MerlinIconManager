@@ -895,5 +895,17 @@
     document.getElementById('im-recargar').addEventListener('click', cargar);
 
     // initial() de la pagina llama a imIniciar() despues de dibujar el menu.
-    window.imIniciar = cargar;
+    // Si initial() falla antes por scripts del firmware, se arranca igualmente
+    // al terminar la carga.
+    var autoIniciado = false;
+    function iniciarAuto() {
+        if (!autoIniciado) {
+            autoIniciado = true;
+            cargar();
+        }
+    }
+    window.imIniciar = iniciarAuto;
+    window.addEventListener('load', function () {
+        window.setTimeout(iniciarAuto, 400);
+    });
 }());

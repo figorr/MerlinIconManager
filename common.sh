@@ -132,25 +132,30 @@ json_count() {
 }
 
 # --- imagenes ---------------------------------------------------------------
-# Se usa xxd, no od: el BusyBox de Merlin 3004 (BusyBox 1.25) trae xxd y
-# hexdump, pero no el applet od.
+# No se da por hecho que existan xxd, od ni hexdump: las firmas se comparan
+# por el MD5 de los primeros bytes, que solo necesita head/dd y md5sum.
 
 es_png() {
     [ -n "${1:-}" ] && [ -f "$1" ] || return 1
-    [ "$(xxd -p -l 8 "$1" 2>/dev/null | tr -d '\n')" = "89504e470d0a1a0a" ]
+    [ "$(head -c 8 "$1" 2>/dev/null | md5sum | cut -d' ' -f1)" = "e9dd2797018cad79186e03e8c5aec8dc" ]
 }
 
 es_jpg() {
     [ -n "${1:-}" ] && [ -f "$1" ] || return 1
-    case "$(xxd -p -l 3 "$1" 2>/dev/null | tr -d '\n')" in
-        ffd8ff) return 0 ;;
-        *) return 1 ;;
-    esac
+    [ "$(head -c 3 "$1" 2>/dev/null | md5sum | cut -d' ' -f1)" = "d718f4d374abcade9c50585aeee2f713" ]
 }
 
-# Imprime "ANCHOxALTO" leyendo el IHDR del PNG.
+# Imprime "ANCHOxALTO" leyendo el IHDR del PNG. Si no hay herramienta para
+# volcar bytes, devuelve "?" (solo lo usa el listado de iconos por CLI).
 info_png() {
-    xxd -p -s 16 -l 8 "$1" 2>/dev/null | awk '
+    [ -n "${1:-}" ] && [ -f "$1" ] || { printf '?'; return 0; }
+    hex=''
+    if which xxd >/dev/null 2>&1; then
+        hex=$(xxd -p -s 16 -l 8 "$1" 2>/dev/null | tr -d '\n')
+    elif which hexdump >/dev/null 2>&1; then
+        hex=$(dd if="$1" bs=1 skip=16 count=8 2>/dev/null | hexdump -v -e '8/1 "%02x"' 2>/dev/null | tr -d ' \n')
+    fi
+    printf '%s\n' "$hex" | awk '
         function hexdec(s,   i, c, v) {
             v = 0
             s = tolower(s)

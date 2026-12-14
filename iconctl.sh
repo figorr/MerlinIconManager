@@ -161,7 +161,7 @@ cmd_set() {
     img=$2
     [ -f "$img" ] || { err "no existe el archivo: $img"; exit 1; }
 
-    if ! command -v base64 >/dev/null 2>&1; then
+    if ! which base64 >/dev/null 2>&1; then
         err "este sistema no tiene el applet base64 (Merlin no lo trae)."
         err "Guarda el icono ya codificado y usa: set-log <MAC> <archivo.log>"
         exit 1
