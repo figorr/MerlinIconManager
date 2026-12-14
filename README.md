@@ -127,10 +127,14 @@ table with every backup found in the active folder, the internal folder and the
 in and its size. **Restaurar** puts back the selected copy from its own folder
 after asking for confirmation (it saves the current state first), even if the
 active destination is another one. **Eliminar** deletes that backup file only
-(icons are untouched). **Hacer copia ahora**, **Descargar copia al PC** and
+(icons are untouched). **Hacer copia ahora**, **Descargar copia al PC** y
 **Actualizar lista** sit in the footer next to **Cerrar**; Actualizar lista asks
 the router to rescan the folders, so a file copied into one of them from the PC
-appears there. To restore a backup that you keep on your PC, copy the `.tar.gz`
+appears there. Actions run without reloading the page and keep the window open;
+you close it when you want. **Descargar copia al PC** tells you the exact
+`usericon_<date>.tar.gz` filename and starts the download: the browser saves it
+to its default downloads folder (it only asks where to save it if you enabled
+that option in the browser). To restore a backup that you keep on your PC, copy the `.tar.gz`
 into the folder shown at the top of that window (for example through the
 router's USB network share) and press **Actualizar lista**. The WebUI API has no
 channel for uploading arbitrary files from the browser, so the file has to be in

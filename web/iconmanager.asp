@@ -39,7 +39,7 @@ function initial() {
 <div id="Loading" class="popup_bg"></div>
 <iframe name="hidden_frame" id="hidden_frame" src="" width="0" height="0" frameborder="0"></iframe>
 
-<form method="post" name="form" action="start_apply.htm" target="hidden_frame">
+<form method="post" name="form" action="/start_apply.htm" target="hidden_frame">
 <input type="hidden" name="current_page" value="">
 <input type="hidden" name="next_page" value="">
 <input type="hidden" name="group_id" value="">
@@ -153,6 +153,7 @@ function initial() {
           <span class="im-pista" id="im-descarga-info"></span>
         </div>
       </div>
+      <span class="im-pista" id="im-modal-info"></span>
     </div>
 
     <div class="im-modal-pie">

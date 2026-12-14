@@ -32,7 +32,7 @@
 # -----------------------------------------------------------------------------
 set -u
 
-IM_VERSION='0.9.1'
+IM_VERSION='0.9.2'
 IM_ROOT=${IM_ROOT:-/jffs}
 ICON_DIR=${ICON_DIR:-$IM_ROOT/usericon}
 IM_KEEP=${IM_KEEP:-1}
@@ -1463,6 +1463,19 @@ detectar_slot_web() {
     return 1
 }
 
+# Borra paginas/titulos duplicados de IconManager salvo el que se conserva.
+limpiar_paginas_web() {
+    conservar=${1:-}
+    for t in "$WEB_DIR"/user*.title; do
+        [ -f "$t" ] || continue
+        grep -q '^IconManager$' "$t" 2>/dev/null || continue
+        n=$(basename "$t" .title)
+        if [ "$n.asp" != "$conservar" ]; then
+            rm -f "$WEB_DIR/$n.asp" "$t"
+        fi
+    done
+}
+
 elegir_slot_web() {
     actual=$(detectar_slot_web) && { echo "$actual"; return 0; }
 
@@ -1552,11 +1565,10 @@ insertar_pestana() {
 
 quitar_pestana() {
     archivo=$1
-    pagina=$2
     [ -f "$archivo" ] || return 0
 
     tmp="$archivo.tmp.$$"
-    grep -vF "{url: \"$pagina\", tabName: \"IconManager\"}," "$archivo" > "$tmp"
+    grep -v 'tabName: "IconManager"' "$archivo" > "$tmp"
     mv "$tmp" "$archivo"
 }
 
@@ -1798,9 +1810,10 @@ cmd_webui_mount() {
         esac
     fi
 
-    # helper.sh del firmware elige el primer hueco libre; si no esta, se busca.
-    pagina=''
-    if [ -f /usr/sbin/helper.sh ]; then
+    # Reutilizar la pagina que ya exista (por titulo) para no crear otra
+    # userN.asp al actualizar. Solo se pide hueco al helper si no hay ninguna.
+    pagina=$(detectar_slot_web) || pagina=''
+    if [ -z "$pagina" ] && [ -f /usr/sbin/helper.sh ]; then
         . /usr/sbin/helper.sh 2>/dev/null
         am_get_webui_page "$ADDON_DIR/web/iconmanager.asp" 2>/dev/null
         [ "${am_webui_page:-none}" != "none" ] && pagina=$am_webui_page
@@ -1810,9 +1823,14 @@ cmd_webui_mount() {
     fi
     WEB_PAGE_NAME=$pagina
 
+    limpiar_paginas_web "$pagina"
+
     mkdir -p "$WEB_ASSETS" || morir "no se puede crear $WEB_ASSETS"
 
-    cp -f "$ADDON_DIR/web/iconmanager.asp" "$WEB_DIR/$pagina" || morir "no se pudo copiar la pagina"
+    # ?v=version evita que el navegador use un JS/CSS viejo tras actualizar.
+    sed "s|/user/iconmanager/iconmanager.css|/user/iconmanager/iconmanager.css?v=$IM_VERSION|; s|/user/iconmanager/iconmanager.js|/user/iconmanager/iconmanager.js?v=$IM_VERSION|" \
+        "$ADDON_DIR/web/iconmanager.asp" > "$WEB_DIR/$pagina" || \
+        morir "no se pudo copiar la pagina"
     cp -f "$ADDON_DIR/web/iconmanager.css" "$WEB_ASSETS/iconmanager.css" || morir "no se pudo copiar el CSS"
     cp -f "$ADDON_DIR/web/iconmanager.js" "$WEB_ASSETS/iconmanager.js" || morir "no se pudo copiar el JS"
     printf 'IconManager\n' > "$WEB_DIR/$(echo "$pagina" | cut -d. -f1).title"
@@ -1847,6 +1865,7 @@ cmd_webui_unmount() {
         fi
     fi
 
+    limpiar_paginas_web ''
     if [ -n "$pagina" ]; then
         rm -f "$WEB_DIR/$pagina" "$WEB_DIR/$(echo "$pagina" | cut -d. -f1).title"
     fi

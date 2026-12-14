@@ -32,6 +32,7 @@
     var previewImg = document.getElementById('im-nuevo-img');
     var infoAnadir = document.getElementById('im-anadir-info');
     var infoDescarga = document.getElementById('im-descarga-info');
+    var infoModal = document.getElementById('im-modal-info');
 
     var bibModal = document.getElementById('im-biblioteca-modal');
     var bibGaleria = document.getElementById('im-bib-galeria');
@@ -56,6 +57,7 @@
     var copiasPendiente = '';
     var destinoPendiente = '';
     var copiaPendiente = null;
+    var avisoModal = '';
 
     // --- utilidades ---------------------------------------------------------
 
@@ -126,9 +128,10 @@
 
     function enviar(accion, mensaje) {
         document.form.action_script.value = accion;
-        if (typeof showLoading === 'function') {
-            showLoading();
-        }
+        // next_page/current_page vacios: si no, el firmware recarga la pagina
+        // al terminar la accion y se cierran los modales.
+        document.form.next_page.value = '';
+        document.form.current_page.value = '';
         document.form.submit();
         avisar(mensaje + '... esperando al router');
         window.setTimeout(cargar, 3000);
@@ -141,8 +144,7 @@
 
         if (window.IM_DATOS) {
             datos = window.IM_DATOS;
-            pintar();
-            atenderCopias();
+            trasCargar();
             return;
         }
 
@@ -155,13 +157,73 @@
             })
             .then(function (json) {
                 datos = json;
-                pintar();
-                atenderCopias();
+                trasCargar();
             })
             .catch(function (error) {
                 avisar('No se pudo leer los datos (' + error.message +
                     '). Ejecuta: IconManager.sh webui data');
             });
+    }
+
+    function dispositivoPorMac(mac) {
+        var lista = (datos && datos.devices) || [];
+        for (var i = 0; i < lista.length; i++) {
+            if (lista[i].mac === mac) {
+                return lista[i];
+            }
+        }
+        return null;
+    }
+
+    // Tras recargar los datos, mantiene abierto el modal que estuviera visible
+    // y repinta su contenido (galeria, seleccion, avisos).
+    function refrescarModalAbierto() {
+        if (modal.className.indexOf('im-modal-oculto') < 0) {
+            if (dispositivo) {
+                var actual = dispositivoPorMac(dispositivo.mac);
+                if (actual) {
+                    dispositivo = actual;
+                    modalTitulo.textContent = 'Icono para ' + (actual.host || macBonita(actual.mac)) +
+                        ' (' + macBonita(actual.mac) + ')';
+                }
+            }
+            pintarGaleria(galeria);
+            if (seleccion && iconoPorId(seleccion)) {
+                marcar(galeria, seleccion);
+                botonAceptar.disabled = false;
+            } else {
+                seleccion = '';
+                botonAceptar.disabled = true;
+            }
+            if (avisoModal) {
+                infoModal.textContent = avisoModal;
+                avisoModal = '';
+            }
+        }
+
+        if (bibModal.className.indexOf('im-modal-oculto') < 0) {
+            pintarGaleria(bibGaleria);
+            if (seleccion && iconoPorId(seleccion)) {
+                marcar(bibGaleria, seleccion);
+                pintarUso(seleccion);
+                bibAcciones.className = 'im-bib-acciones';
+            } else {
+                seleccion = '';
+                bibAcciones.className = 'im-bib-acciones im-oculto';
+                bibEquipos.innerHTML = '';
+            }
+            if (avisoModal) {
+                bibAnadirInfo.textContent = avisoModal;
+                bibInfo.textContent = '';
+                avisoModal = '';
+            }
+        }
+    }
+
+    function trasCargar() {
+        pintar();
+        refrescarModalAbierto();
+        atenderCopias();
     }
 
     function visible(equipo) {
@@ -292,7 +354,9 @@
         preview.className = 'im-nuevo-preview im-oculto';
         infoAnadir.textContent = '';
         infoDescarga.textContent = '';
+        infoModal.textContent = '';
         campoArchivo.value = '';
+        avisoModal = '';
 
         modalTitulo.textContent = 'Icono para ' + (equipo.host || macBonita(equipo.mac)) +
             ' (' + macBonita(equipo.mac) + ')';
@@ -314,7 +378,8 @@
         }
         var mac = dispositivo.mac;
         var suma = seleccion;
-        cerrarModales();
+        infoModal.textContent = '';
+        avisoModal = 'Icono aplicado.';
         enviar('start_IconManager_use_' + mac + '_' + suma, 'Aplicando el icono a ' + macBonita(mac));
     }
 
@@ -331,6 +396,7 @@
         bibInfo.textContent = '';
         bibArchivo.value = '';
         bibEquipos.innerHTML = '';
+        avisoModal = '';
 
         bibAcciones.className = 'im-bib-acciones im-oculto';
         pintarGaleria(bibGaleria);
@@ -413,7 +479,12 @@
         }
 
         var suma = seleccion;
-        cerrarModales();
+        seleccion = '';
+        bibAcciones.className = 'im-bib-acciones im-oculto';
+        bibEquipos.innerHTML = '';
+        bibInfo.textContent = '';
+        bibAnadirInfo.textContent = '';
+        avisoModal = 'Icono eliminado de la biblioteca.';
         enviar('start_IconManager_forget_' + suma, 'Eliminando el icono de la biblioteca');
     }
 
@@ -444,7 +515,12 @@
             }
 
             document.form.custom_usericon.value = MAC_BIBLIOTECA + '>' + datosNuevos;
-            cerrarModales();
+            seleccion = '';
+            bibAcciones.className = 'im-bib-acciones im-oculto';
+            bibEquipos.innerHTML = '';
+            bibInfo.textContent = '';
+            bibAnadirInfo.textContent = '';
+            avisoModal = 'Icono sustituido en la biblioteca.';
             enviar('start_IconManager_replace_' + suma,
                 cuantos > 0 ? 'Sustituyendo el icono en ' + cuantos + ' equipo(s)'
                     : 'Sustituyendo el icono');
@@ -587,7 +663,8 @@
         if (!window.confirm(texto)) {
             return;
         }
-        cerrarModales();
+        copiasPendiente = 'restaurar';
+        copiasInfo.textContent = 'Restaurando la copia...';
         enviar('start_IconManager_restoreweb_' + hexdir + '_' + nombre, 'Restaurando la copia de seguridad');
     }
 
@@ -610,10 +687,13 @@
         } else if (que === 'descargar') {
             if (info.download && info.download.url) {
                 descargarArchivo(info.download.url, info.download.name);
-                copiasInfo.textContent = 'Descarga iniciada: ' + (info.download.name || 'copia');
+                copiasInfo.textContent = 'Descarga iniciada: ' + (info.download.name || 'copia') +
+                    '. Se guarda en la carpeta de descargas de tu navegador.';
             } else {
                 copiasInfo.textContent = 'No se pudo preparar la descarga.';
             }
+        } else if (que === 'restaurar') {
+            copiasInfo.textContent = 'Copia restaurada.';
         } else if (que === 'destino') {
             var guardada = String(info.conf || '').replace(/\/+$/, '');
             if (guardada && guardada === destinoPendiente) {
@@ -696,7 +776,15 @@
 
         document.form.custom_usericon.value = dispositivo.mac + '>' + nuevoDatos;
         var mac = dispositivo.mac;
-        cerrarModales();
+        preview.className = 'im-nuevo-preview im-oculto';
+        nuevoDatos = '';
+        campoArchivo.value = '';
+        infoModal.textContent = '';
+        infoAnadir.textContent = '';
+        infoDescarga.textContent = '';
+        seleccion = '';
+        botonAceptar.disabled = true;
+        avisoModal = 'Icono subido y aplicado.';
         enviar('start_IconManager_adopt_' + mac + '_' + nuevoBase,
             'Subiendo el icono a ' + macBonita(mac));
     }
@@ -719,7 +807,13 @@
         }
 
         document.form.custom_usericon.value = MAC_BIBLIOTECA + '>' + bibDatos;
-        cerrarModales();
+        bibPreview.className = 'im-nuevo-preview im-oculto';
+        bibDatos = '';
+        bibArchivo.value = '';
+        bibDescargaInfo.textContent = '';
+        bibInfo.textContent = '';
+        bibAnadirInfo.textContent = '';
+        avisoModal = 'Icono anadido a la biblioteca.';
         enviar('start_IconManager_libraryadd_' + bibBase, 'Subiendo el icono a la biblioteca');
     }
 
@@ -749,6 +843,7 @@
         dispositivo = null;
         seleccion = '';
         modo = '';
+        avisoModal = '';
     }
 
     // --- eventos ------------------------------------------------------------
@@ -848,7 +943,8 @@
             'Solo se anaden los que no esten ya; las imagenes repetidas no se duplican.')) {
             return;
         }
-        cerrarModales();
+        bibAnadirInfo.textContent = '';
+        avisoModal = 'Importacion terminada.';
         enviar('start_IconManager_libraryimport', 'Importando los iconos en uso');
     });
     bibArchivo.addEventListener('change', function () {
