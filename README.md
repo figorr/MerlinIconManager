@@ -8,6 +8,10 @@ It adds its own tab next to the stock pages and uses the same mechanism the
 firmware already uses for user icons, so the router keeps working exactly as
 before if you remove it.
 
+> **Prefer not to touch the router?** [AsusIconManager](https://github.com/figorr/AsusIconManager)
+> is a Windows app that does the same thing from your PC, with nothing installed
+> on the router.
+
 > **Status:** built and tested in a Docker lab that mimics Merlin 3004
 > (BusyBox, no bash, no jq, 63 MB JFFS). It has not been run on a real router
 > yet, so treat it as experimental. See [Limitations](#limitations).
