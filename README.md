@@ -134,8 +134,10 @@ active destination is another one. **Eliminar** deletes that backup file only
 (icons are untouched). **Hacer copia ahora**, **Descargar copia al PC** y
 **Actualizar lista** sit in the footer next to **Cerrar**; Actualizar lista asks
 the router to rescan the folders, so a file copied into one of them from the PC
-appears there. Actions run without reloading the page and keep the window open;
-you close it when you want. **Descargar copia al PC** tells you the exact
+appears there. Actions run without reloading the page. The library and backup
+windows stay open after their actions (you close them when you want); the device
+picker closes by itself once the icon is applied with **Aceptar** or **Subir y
+aplicar**. **Descargar copia al PC** tells you the exact
 `usericon_<date>.tar.gz` filename and starts the download: the browser saves it
 to its default downloads folder (it only asks where to save it if you enabled
 that option in the browser). To restore a backup that you keep on your PC, copy the `.tar.gz`

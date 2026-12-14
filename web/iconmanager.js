@@ -405,8 +405,7 @@
         }
         var mac = dispositivo.mac;
         var suma = seleccion;
-        infoModal.textContent = '';
-        avisoModal = 'Icono aplicado.';
+        cerrarModales();
         enviar('start_IconManager_use_' + mac + '_' + suma, 'Aplicando el icono a ' + macBonita(mac));
     }
 
@@ -803,15 +802,7 @@
 
         document.form.custom_usericon.value = dispositivo.mac + '>' + nuevoDatos;
         var mac = dispositivo.mac;
-        preview.className = 'im-nuevo-preview im-oculto';
-        nuevoDatos = '';
-        campoArchivo.value = '';
-        infoModal.textContent = '';
-        infoAnadir.textContent = '';
-        infoDescarga.textContent = '';
-        seleccion = '';
-        botonAceptar.disabled = true;
-        avisoModal = 'Icono subido y aplicado.';
+        cerrarModales();
         enviar('start_IconManager_adopt_' + mac + '_' + nuevoBase,
             'Subiendo el icono a ' + macBonita(mac));
     }
