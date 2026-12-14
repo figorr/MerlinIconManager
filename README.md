@@ -103,9 +103,18 @@ names; the internal name still exists and comes from the uploaded file.
 /jffs/addons/IconManager.d/IconManager.sh verify
 /jffs/addons/IconManager.d/IconManager.sh backup
 /jffs/addons/IconManager.d/IconManager.sh restore <tar.gz>
+/jffs/addons/IconManager.d/IconManager.sh backupdir
 ```
 
 Run it with no arguments for the full help.
+
+Backups keep **one copy** by default (the previous one is replaced). If a USB
+drive is mounted, the copy goes to `<usb>/IconManager/` (the one with an
+`entware` folder, i.e. the amtm drive, is preferred when there are several);
+otherwise it stays in `/jffs/addons/IconManager.d/backups/`. If the USB is
+unplugged, it falls back to `/jffs` instead of writing to a folder that would
+vanish on reboot. Use `backupdir <carpeta>` to pin a destination and
+`backupdir auto` to return to automatic detection.
 
 ## Uninstall
 
@@ -114,7 +123,8 @@ sh /jffs/addons/IconManager.d/IconManager.sh uninstall
 ```
 
 That removes the hooks, the page and the addon. **Your icons stay** in
-`/jffs/usericon/`. Add `--purge` to also delete the library and backups.
+`/jffs/usericon/`. Add `--purge` to also delete the library and the backups in
+`/jffs`. Backups stored on a USB drive are never deleted by the uninstaller.
 
 ## How it works
 

@@ -11,7 +11,8 @@
 # Uso:
 #   IconManager.sh install | uninstall [--purge]
 #   IconManager.sh start | stop | restart | status
-#   IconManager.sh verify | backup | restore <tar.gz>
+#   IconManager.sh verify | backup [carpeta] | restore <tar.gz>
+#   IconManager.sh backupdir [carpeta|auto]
 #   IconManager.sh list | set <MAC> <png> | del <MAC>
 #   IconManager.sh devices [filtro] | icons
 #   IconManager.sh assign <MAC|IP|equipo> <icono.png> | unassign <...>
@@ -21,22 +22,27 @@
 #   IconManager.sh about | help
 #
 # Variables:
-#   IM_ROOT   raiz tipo /jffs (por defecto /jffs); util para el laboratorio
-#   ICON_DIR  carpeta de iconos (por defecto $IM_ROOT/usericon)
-#   IM_KEEP   copias de seguridad a conservar (por defecto 10)
+#   IM_ROOT        raiz tipo /jffs (por defecto /jffs); util para el laboratorio
+#   ICON_DIR       carpeta de iconos (por defecto $IM_ROOT/usericon)
+#   IM_KEEP        copias de seguridad a conservar (por defecto 1)
+#   IM_BACKUP_DIR  carpeta de copias (si no, se busca un USB montado)
+#   IM_MOUNTS      fichero de montajes (solo laboratorio; /proc/mounts)
 #
 # Codigo propio. No se copia nada de YazDHCP (GPLv3).
 # -----------------------------------------------------------------------------
 set -u
 
-IM_VERSION='0.3.2'
+IM_VERSION='0.4.0'
 IM_ROOT=${IM_ROOT:-/jffs}
 ICON_DIR=${ICON_DIR:-$IM_ROOT/usericon}
-IM_KEEP=${IM_KEEP:-10}
+IM_KEEP=${IM_KEEP:-1}
+IM_BACKUP_DIR=${IM_BACKUP_DIR:-}
+MOUNTS_FILE=${IM_MOUNTS:-/proc/mounts}
 
 ADDON_DIR="$IM_ROOT/addons/IconManager.d"
 SCRIPTS_DIR="$IM_ROOT/scripts"
 BACKUP_DIR="$ADDON_DIR/backups"
+BACKUP_CONF="$ADDON_DIR/backup.conf"
 LAUNCHER="$SCRIPTS_DIR/IconManager"
 
 ASSIGN_JSON="$ADDON_DIR/assignments.json"
@@ -151,8 +157,22 @@ gancho_quitar() {
 # --- copias de seguridad ----------------------------------------------------
 
 rotar_copias() {
-    conservar=$1
-    lista=$(ls -1 "$BACKUP_DIR"/usericon_*.tar.gz 2>/dev/null | sort)
+    dir=$1
+    conservar=$2
+    [ "$conservar" -ge 1 ] 2>/dev/null || conservar=1
+
+    # Orden real: fecha/hora y luego sufijo numerico (_2, _3, ..., _10).
+    lista=$(ls -1 "$dir"/usericon_*.tar.gz 2>/dev/null | awk '
+        {
+            nombre = $0
+            sub(/^.*\//, "", nombre)
+            sub(/^usericon_/, "", nombre)
+            sub(/\.tar\.gz$/, "", nombre)
+            n = split(nombre, p, "_")
+            ts = (n >= 2 ? p[1] "_" p[2] : nombre)
+            suf = (n >= 3 ? p[3] + 0 : 0)
+            printf "%s %015d %s\n", ts, suf, $0
+        }' | sort | cut -d' ' -f3-)
     [ -n "$lista" ] || return 0
 
     total=$(printf '%s\n' "$lista" | wc -l | tr -d ' ')
@@ -165,37 +185,202 @@ rotar_copias() {
     return 0
 }
 
-cmd_backup() {
-    comprobar_instalado
-    mkdir -p "$BACKUP_DIR" || morir "no se puede crear $BACKUP_DIR"
-    [ -d "$ICON_DIR" ] || morir "no existe la carpeta de iconos: $ICON_DIR"
+# Montajes USB tal como los ve Merlin: /tmp/mnt/<nombre>
+puntos_usb() {
+    awk '$2 ~ /^\/tmp\/mnt\/[^\/]+$/ { print $2 }' "$MOUNTS_FILE" 2>/dev/null
+}
+
+# Comprueba que se puede escribir en la carpeta de copias. Fuera de /jffs solo
+# se aceptan rutas bajo un montaje USB real: si el pendrive no esta montado,
+# escribir en /tmp/mnt/... se perderia al reiniciar.
+copias_utilizables() {
+    dir_c=$1
+    case "$dir_c" in
+        "$IM_ROOT"|"$IM_ROOT"/*)
+            return 0
+            ;;
+        /tmp/mnt/*)
+            for m in $(puntos_usb); do
+                case "$dir_c" in
+                    "$m"|"$m"/*)
+                        [ -d "$m" ] && [ -w "$m" ] && return 0
+                        ;;
+                esac
+            done
+            return 1
+            ;;
+        *)
+            return 0
+            ;;
+    esac
+}
+
+# Carpeta donde se guardan las copias: IM_BACKUP_DIR, preferencia guardada,
+# USB montado (prefiere el que tiene entware de amtm) o backups/ en /jffs.
+dir_copias() {
+    if [ -n "$IM_BACKUP_DIR" ]; then
+        if copias_utilizables "$IM_BACKUP_DIR"; then
+            printf '%s\n' "$IM_BACKUP_DIR"
+        else
+            aviso "IM_BACKUP_DIR no esta disponible ($IM_BACKUP_DIR); se usa $BACKUP_DIR"
+            printf '%s\n' "$BACKUP_DIR"
+        fi
+        return 0
+    fi
+
+    if [ -f "$BACKUP_CONF" ]; then
+        leido=$(head -n 1 "$BACKUP_CONF" 2>/dev/null | tr -d '\r')
+        if [ -n "$leido" ]; then
+            if copias_utilizables "$leido"; then
+                printf '%s\n' "$leido"
+            else
+                aviso "la carpeta de copias $leido no esta disponible; se usa $BACKUP_DIR"
+                printf '%s\n' "$BACKUP_DIR"
+            fi
+            return 0
+        fi
+    fi
+
+    montajes=$(puntos_usb)
+    if [ -n "$montajes" ]; then
+        for m in /tmp/mnt/*; do
+            [ -d "$m" ] || continue
+            printf '%s\n' "$montajes" | grep -qxF "$m" || continue
+
+            # Con amtm suele haber entware en el pendrive: es la pista mas clara.
+            if [ -d "$m/entware" ] && [ -w "$m" ]; then
+                printf '%s\n' "$m/IconManager"
+                return 0
+            fi
+        done
+
+        cuantos=$(printf '%s\n' "$montajes" | wc -l | tr -d ' ')
+        if [ "$cuantos" -eq 1 ]; then
+            m=$(printf '%s\n' "$montajes" | head -n 1)
+            if [ -d "$m" ] && [ -w "$m" ]; then
+                printf '%s\n' "$m/IconManager"
+                return 0
+            fi
+        fi
+    fi
+
+    printf '%s\n' "$BACKUP_DIR"
+}
+
+# Crea el tar en la carpeta indicada e imprime su ruta. Devuelve 1 si falla.
+hacer_copia() {
+    destino=$1
+    mkdir -p "$destino" 2>/dev/null || return 1
+    [ -w "$destino" ] || return 1
 
     ts=$(date +%Y%m%d_%H%M%S)
-    archivo="$BACKUP_DIR/usericon_$ts.tar.gz"
-    n=2
-    while [ -f "$archivo" ]; do
-        archivo="$BACKUP_DIR/usericon_${ts}_$n.tar.gz"
-        n=$((n + 1))
+    # Dentro del mismo segundo el sufijo solo crece: nunca se reutiliza un
+    # nombre anterior (asi la rotacion siempre conserva la copia mas nueva).
+    max=0
+    for g in "$destino/usericon_$ts.tar.gz" "$destino/usericon_${ts}"_*.tar.gz; do
+        [ -f "$g" ] || continue
+        caso=${g##*/}
+        if [ "$caso" = "usericon_$ts.tar.gz" ]; then
+            n=1
+        else
+            n=${caso#usericon_${ts}_}
+            n=${n%.tar.gz}
+            case "$n" in ''|*[!0-9]*) continue ;; esac
+        fi
+        [ "$n" -gt "$max" ] && max=$n
     done
+    if [ "$max" -eq 0 ]; then
+        archivo="$destino/usericon_$ts.tar.gz"
+    else
+        archivo="$destino/usericon_${ts}_$((max + 1)).tar.gz"
+    fi
 
     padre=$(dirname "$ICON_DIR")
     hijo=$(basename "$ICON_DIR")
 
     escenario=/tmp/iconmanager_backup.$$
     rm -rf "$escenario"
-    mkdir -p "$escenario" || morir "no se puede preparar la copia"
-    cp -a "$ICON_DIR" "$escenario/$hijo" 2>/dev/null || { rm -rf "$escenario"; morir "no se pudo copiar $hijo"; }
+    mkdir -p "$escenario" || return 1
+    cp -a "$ICON_DIR" "$escenario/$hijo" 2>/dev/null || { rm -rf "$escenario"; return 1; }
     if [ -d "$ICONS_DIR" ]; then
         cp -a "$ICONS_DIR" "$escenario/icons" 2>/dev/null
     fi
 
     if ! tar -czf "$archivo" -C "$escenario" "$hijo" icons 2>/dev/null; then
-        tar -czf "$archivo" -C "$escenario" "$hijo" || { rm -rf "$escenario"; morir "fallo al crear la copia"; }
+        rm -f "$archivo"
+        if ! tar -czf "$archivo" -C "$escenario" "$hijo" 2>/dev/null; then
+            rm -rf "$escenario"
+            rm -f "$archivo"
+            return 1
+        fi
     fi
     rm -rf "$escenario"
+    printf '%s\n' "$archivo"
+    return 0
+}
 
-    rotar_copias "$IM_KEEP"
+cmd_backup() {
+    comprobar_instalado
+    [ -d "$ICON_DIR" ] || morir "no existe la carpeta de iconos: $ICON_DIR"
+
+    pedido=${1:-}
+    if [ -n "$pedido" ]; then
+        destino=$pedido
+        case "$destino" in
+            /tmp/mnt/*)
+                copias_utilizables "$destino" || \
+                    morir "ese USB no esta montado o no se puede escribir: $destino"
+                ;;
+        esac
+    else
+        destino=$(dir_copias)
+    fi
+
+    archivo=$(hacer_copia "$destino") || archivo=''
+    if [ -z "$archivo" ] && [ -z "$pedido" ] && [ "$destino" != "$BACKUP_DIR" ]; then
+        aviso "no se pudo escribir la copia en $destino; se guarda en $BACKUP_DIR"
+        destino=$BACKUP_DIR
+        archivo=$(hacer_copia "$destino") || archivo=''
+    fi
+    [ -n "$archivo" ] || morir "fallo al crear la copia"
+
+    rotar_copias "$destino" "$IM_KEEP"
     echo "$archivo"
+}
+
+# Muestra o fija la carpeta de copias. 'auto' vuelve a elegir el USB o backups/.
+cmd_backupdir() {
+    comprobar_instalado
+    caso_dir=${1:-}
+    case "$caso_dir" in
+        '')
+            log "Copias: $(dir_copias)"
+            log "Conservar: $IM_KEEP"
+            if [ -f "$BACKUP_CONF" ] && [ -s "$BACKUP_CONF" ]; then
+                log "Preferencia: $(head -n 1 "$BACKUP_CONF")"
+                log "Para volver a automatico: IconManager.sh backupdir auto"
+            else
+                log "Preferencia: automatica (USB si hay uno; si no $BACKUP_DIR)"
+            fi
+            ;;
+        auto)
+            rm -f "$BACKUP_CONF"
+            log "Carpeta de copias automatica: $(dir_copias)"
+            ;;
+        *)
+            nueva=$caso_dir
+            case "$nueva" in
+                /tmp/mnt/*)
+                    copias_utilizables "$nueva" || \
+                        morir "ese USB no esta montado o no se puede escribir: $nueva"
+                    ;;
+            esac
+            mkdir -p "$nueva" || morir "no se puede crear $nueva"
+            [ -w "$nueva" ] || morir "no se puede escribir en $nueva"
+            printf '%s\n' "$nueva" > "$BACKUP_CONF" || morir "no se pudo guardar la preferencia"
+            log "Copias en $nueva"
+            ;;
+    esac
 }
 
 cmd_restore() {
@@ -204,11 +389,17 @@ cmd_restore() {
     archivo=$1
     [ -f "$archivo" ] || morir "no existe el archivo: $archivo"
 
-    if tar -tzf "$archivo" | grep -Eq '(^/)|(^|/)\.\.(/|$)'; then
+    # Copia de trabajo: la copia previa rota las antiguas y podria borrar el
+    # mismo archivo que vamos a restaurar cuando solo se conserva una.
+    fuente=/tmp/iconmanager_restore_src.$$
+    cp "$archivo" "$fuente" || morir "no se pudo leer el archivo: $archivo"
+    trap 'rm -f "$fuente"' EXIT
+
+    if tar -tzf "$fuente" | grep -Eq '(^/)|(^|/)\.\.(/|$)'; then
         morir "el tar contiene rutas no seguras; no se restaura"
     fi
 
-    if ! tar -tzf "$archivo" >/dev/null 2>&1; then
+    if ! tar -tzf "$fuente" >/dev/null 2>&1; then
         morir "el tar esta danado o no es un gzip valido"
     fi
 
@@ -218,7 +409,7 @@ cmd_restore() {
     escenario=/tmp/iconmanager_restore.$$
     rm -rf "$escenario"
     mkdir -p "$escenario" || morir "no se puede preparar la restauracion"
-    tar -xzf "$archivo" -C "$escenario" || { rm -rf "$escenario"; morir "fallo al extraer"; }
+    tar -xzf "$fuente" -C "$escenario" || { rm -rf "$escenario"; morir "fallo al extraer"; }
 
     if [ -d "$escenario/$(basename "$ICON_DIR")" ]; then
         mkdir -p "$ICON_DIR"
@@ -285,12 +476,14 @@ FIN
     log "IconManager $IM_VERSION instalado en $ADDON_DIR"
     log "Lanzador: $LAUNCHER"
     log "Iconos:   $ICON_DIR"
-    log "Copias:   $BACKUP_DIR"
+    log "Copias:   $(dir_copias)"
 }
 
 cmd_uninstall() {
     purgar=0
     [ "${1:-}" = "--purge" ] && purgar=1
+
+    copias_actual=$(dir_copias 2>/dev/null)
 
     gancho_quitar "$SCRIPTS_DIR/services-start"
     gancho_quitar "$SCRIPTS_DIR/service-event"
@@ -323,6 +516,11 @@ cmd_uninstall() {
         fi
     fi
 
+    if [ -d "$copias_actual" ] && [ "$copias_actual" != "$BACKUP_DIR" ] && \
+       [ -n "$(ls -A "$copias_actual" 2>/dev/null)" ]; then
+        log "Copias conservadas en $copias_actual"
+    fi
+
     log "Iconos intactos en $ICON_DIR"
 }
 
@@ -350,7 +548,7 @@ cmd_status() {
     log "IconManager $IM_VERSION"
     log "  addon:   $ADDON_DIR"
     log "  iconos:  $ICON_DIR"
-    log "  copias:  $BACKUP_DIR"
+    log "  copias:  $(dir_copias)"
 
     if [ -f "$ADDON_DIR/.running" ]; then
         log "  estado:  activo desde $(cat "$ADDON_DIR/.running")"
@@ -1487,8 +1685,9 @@ Uso: IconManager.sh <orden> [argumentos]
   start | stop | restart  marca el addon como activo o detenido
   status                  estado, numero de iconos y espacio libre
   verify                  comprueba .log <-> usericon_md5.json
-  backup                  copia usericon en backups/ (rota las antiguas)
+  backup [carpeta]        copia usericon+biblioteca (1 copia por defecto)
   restore <tar.gz>        restaura una copia (hace otra antes de tocar nada)
+  backupdir [carpeta|auto] muestra o fija donde se guardan las copias
   list                    lista los iconos actuales
   set <MAC> <png>         escribe ya el icono de una MAC
   del <MAC>               quita el icono de una MAC
@@ -1509,7 +1708,7 @@ Uso: IconManager.sh <orden> [argumentos]
   service_event <accion>  entrada usada por el gancho de Merlin
   about | help            informacion y esta ayuda
 
-Variables: IM_ROOT, ICON_DIR, IM_KEEP
+Variables: IM_ROOT, ICON_DIR, IM_KEEP (1), IM_BACKUP_DIR
 FIN
 }
 
@@ -1528,6 +1727,7 @@ case "$orden" in
     status)        cmd_status "$@" ;;
     verify)        comprobar_instalado; iconctl verify ;;
     backup)        cmd_backup "$@" ;;
+    backupdir)     cmd_backupdir "$@" ;;
     restore)       cmd_restore "$@" ;;
     list)          comprobar_instalado; iconctl list ;;
     set)           comprobar_instalado; iconctl set "$@" ;;
