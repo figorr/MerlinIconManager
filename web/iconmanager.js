@@ -308,15 +308,18 @@
             : (equipos.length === 1 ? '1 equipo usa este icono'
                 : equipos.length + ' equipos usan este icono');
 
-        var html = [];
+        var html = ['<table class="im-bib-tabla">' +
+            '<colgroup><col /><col class="im-bib-col-ip" /><col class="im-bib-col-mac" /></colgroup>' +
+            '<thead><tr><th>Equipo</th><th>IP</th><th>MAC</th></tr></thead><tbody>'];
         for (var i = 0; i < equipos.length; i++) {
-            html.push('<div class="im-bib-equipo">' +
-                '<span class="im-bib-equipo-host">' + esc(equipos[i].host || '(sin nombre)') + '</span>' +
-                '<span class="im-bib-equipo-ip">' + esc(equipos[i].ip || '') + '</span>' +
-                '<span class="im-bib-equipo-mac">' + esc(macBonita(equipos[i].mac)) + '</span>' +
-                '</div>');
+            html.push('<tr>' +
+                '<td class="im-bib-host">' + esc(equipos[i].host || '(sin nombre)') + '</td>' +
+                '<td class="im-bib-ip">' + esc(equipos[i].ip || '') + '</td>' +
+                '<td class="im-bib-mac">' + esc(macBonita(equipos[i].mac)) + '</td>' +
+                '</tr>');
         }
-        bibEquipos.innerHTML = html.join('');
+        html.push('</tbody></table>');
+        bibEquipos.innerHTML = equipos.length ? html.join('') : '';
     }
 
     function elegirBiblioteca(id) {

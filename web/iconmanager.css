@@ -263,44 +263,80 @@
 }
 
 .im-bib-equipos {
-    max-height: 140px;
-    overflow: auto;
+    max-height: 168px;
+    overflow-y: auto;
+    overflow-x: hidden;
     margin-bottom: 8px;
     border: 1px solid #33424f;
     border-radius: 3px;
     background: #16202a;
+    scrollbar-width: thin;
 }
 
-.im-bib-equipo {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    align-items: baseline;
-    gap: 10px;
-    padding: 4px 8px;
-    border-bottom: 1px solid #26343f;
+.im-bib-tabla {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
     font-size: 11px;
 }
 
-.im-bib-equipo:last-child {
+.im-bib-tabla th {
+    position: sticky;
+    top: 0;
+    background: #26343f;
+    color: #cfd8e0;
+    text-align: left;
+    font-weight: bold;
+    padding: 4px 8px;
+    border-bottom: 1px solid #3d4d5c;
+    white-space: nowrap;
+}
+
+.im-bib-tabla td {
+    padding: 4px 8px;
+    border-bottom: 1px solid #2b3946;
+    color: #e8e8e8;
+}
+
+.im-bib-tabla tbody tr:last-child td {
     border-bottom: 0;
 }
 
-.im-bib-equipo-host {
-    color: #e8e8e8;
+.im-bib-tabla tbody tr:nth-child(even) td {
+    background: #1e2a36;
+}
+
+.im-bib-col-ip { width: 104px; }
+.im-bib-col-mac { width: 126px; }
+
+.im-bib-host {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.im-bib-equipo-ip,
-.im-bib-equipo-mac {
+.im-bib-tabla td.im-bib-ip,
+.im-bib-tabla td.im-bib-mac {
     color: #8fa2b2;
     font-family: Consolas, monospace;
     white-space: nowrap;
 }
 
-.im-bib-equipo-mac {
+.im-bib-tabla td.im-bib-mac {
     color: #6f8294;
+}
+
+.im-bib-equipos::-webkit-scrollbar {
+    width: 10px;
+}
+
+.im-bib-equipos::-webkit-scrollbar-track {
+    background: #101820;
+}
+
+.im-bib-equipos::-webkit-scrollbar-thumb {
+    background: #3d4d5c;
+    border-radius: 5px;
 }
 
 .im-vacia {
