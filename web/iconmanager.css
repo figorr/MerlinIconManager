@@ -1,0 +1,436 @@
+/* IconManager - estilos propios, con la paleta de la WebUI de Merlin */
+
+#im-marco {
+    width: 100%;
+    padding: 4px 6px 36px 6px;
+    color: #e8e8e8;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 12px;
+}
+
+/* --- cabecera ------------------------------------------------------------ */
+
+#im-cabecera {
+    text-align: center;
+    padding: 10px 0 4px 0;
+}
+
+#im-cabecera h1 {
+    margin: 0;
+    font-size: 19px;
+    font-weight: normal;
+    color: #fff;
+    letter-spacing: 0.5px;
+}
+
+#im-subtitulo {
+    margin: 5px 0 0 0;
+    color: #9fb0c0;
+    font-size: 11px;
+}
+
+#im-descripcion {
+    margin: 10px 4px 14px 4px;
+    text-align: left;
+    color: #c7d2db;
+    line-height: 1.5;
+}
+
+.im-codigo {
+    font-family: Consolas, monospace;
+    color: #fc0;
+}
+
+/* --- paneles ------------------------------------------------------------- */
+
+.im-panel {
+    border: 1px solid #3d4d5c;
+    border-radius: 3px;
+    margin-bottom: 12px;
+    background: #1f2c38;
+}
+
+.im-panel-titulo {
+    padding: 6px 10px;
+    background: #2a3a49;
+    border-bottom: 1px solid #3d4d5c;
+    color: #fff;
+    font-weight: bold;
+    cursor: pointer;
+    user-select: none;
+}
+
+.im-pista {
+    color: #8fa2b2;
+    font-weight: normal;
+    font-size: 11px;
+}
+
+.im-panel-cuerpo {
+    padding: 10px;
+}
+
+.im-panel.im-plegado .im-panel-cuerpo {
+    display: none;
+}
+
+/* --- barra de herramientas ----------------------------------------------- */
+
+.im-barra {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+}
+
+#im-buscar {
+    flex: 1 1 240px;
+    min-width: 170px;
+    padding: 5px 8px;
+    background: #16202a;
+    border: 1px solid #3d4d5c;
+    color: #e8e8e8;
+    border-radius: 3px;
+    font-size: 12px;
+}
+
+#im-filtro {
+    padding: 5px 6px;
+    background: #16202a;
+    border: 1px solid #3d4d5c;
+    color: #e8e8e8;
+    border-radius: 3px;
+    font-size: 12px;
+}
+
+/* --- botones ------------------------------------------------------------- */
+
+.im-boton {
+    padding: 5px 14px;
+    background: #2c3c4b;
+    border: 1px solid #4a5b6a;
+    border-radius: 3px;
+    color: #f2f2f2;
+    font-size: 12px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.im-boton:hover {
+    background: #37495a;
+}
+
+.im-boton:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.im-principal {
+    background: #2f4a63;
+    border-color: #5d7d97;
+}
+
+/* --- tabla --------------------------------------------------------------- */
+
+.im-tabla-caja {
+    max-height: 58vh;
+    overflow: auto;
+    border: 1px solid #33424f;
+    background: #1b2733;
+}
+
+#im-tabla {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+}
+
+#im-tabla th {
+    position: sticky;
+    top: 0;
+    background: #26343f;
+    color: #cfd8e0;
+    text-align: left;
+    padding: 5px 8px;
+    font-weight: bold;
+    border-bottom: 1px solid #3d4d5c;
+    white-space: nowrap;
+}
+
+#im-tabla td {
+    padding: 4px 8px;
+    border-bottom: 1px solid #2b3946;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+#im-tabla tbody tr:nth-child(even) td {
+    background: #1e2a36;
+}
+
+#im-tabla tbody tr:hover td {
+    background: #263543;
+}
+
+.im-col-icono { width: 54px; }
+.im-col-asignar { width: 200px; }
+
+.im-mini {
+    width: 38px;
+    height: 38px;
+    display: block;
+    border-radius: 5px;
+    background: #101820;
+    object-fit: contain;
+}
+
+.im-sin {
+    width: 38px;
+    height: 38px;
+    line-height: 38px;
+    text-align: center;
+    color: #5d6b78;
+    border: 1px dashed #35424e;
+    border-radius: 5px;
+}
+
+.im-select {
+    width: 100%;
+    padding: 4px;
+    background: #16202a;
+    border: 1px solid #3d4d5c;
+    color: #e8e8e8;
+    border-radius: 3px;
+    font-size: 12px;
+}
+
+.im-etiqueta {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 9px;
+    font-size: 11px;
+}
+
+.im-ok    { background: #1d4d2b; color: #b7f0c4; }
+.im-pend  { background: #4d431d; color: #f0e3b7; }
+.im-no    { background: #333a40; color: #b0b0b0; }
+
+/* --- pie ----------------------------------------------------------------- */
+
+.im-pie {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 10px;
+    flex-wrap: wrap;
+}
+
+#im-resumen { color: #9fb0c0; }
+
+/* --- galeria ------------------------------------------------------------- */
+
+#im-galeria,
+#im-bib-galeria {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.im-ficha {
+    width: 104px;
+    padding: 8px;
+    border: 1px solid #33424f;
+    border-radius: 3px;
+    background: #1b2733;
+    text-align: center;
+}
+
+.im-ficha img {
+    width: 72px;
+    height: 72px;
+    display: block;
+    margin: 0 auto 6px auto;
+    border-radius: 6px;
+    background: #101820;
+}
+
+.im-ficha .im-nombre {
+    color: #e8e8e8;
+    font-size: 11px;
+    word-break: break-all;
+}
+
+.im-ficha .im-datos {
+    color: #8fa2b2;
+    font-size: 10px;
+    margin-top: 2px;
+}
+
+.im-vacia {
+    color: #8fa2b2;
+    padding: 4px;
+}
+
+/* --- registro ------------------------------------------------------------ */
+
+#im-log {
+    margin: 0;
+    min-height: 2.2em;
+    color: #9fb0c0;
+    font-family: Consolas, monospace;
+    font-size: 11px;
+    white-space: pre-wrap;
+}
+
+.im-oculto { display: none !important; }
+
+/* --- selector modal ------------------------------------------------------ */
+
+.im-fila { cursor: pointer; }
+
+.im-aviso { color: #fc0; margin-left: 10px; }
+
+.im-col-estado { width: 110px; }
+
+.im-modal-oculto { display: none !important; }
+
+#im-modal,
+#im-biblioteca-modal {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    background: rgba(0, 0, 0, 0.65);
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.im-modal-caja {
+    width: 720px;
+    max-width: 94vw;
+    max-height: 86vh;
+    display: flex;
+    flex-direction: column;
+    background: #1f2c38;
+    border: 1px solid #4a5b6a;
+    border-radius: 4px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+}
+
+.im-modal-titulo {
+    padding: 10px 14px;
+    background: #2a3a49;
+    border-bottom: 1px solid #3d4d5c;
+    color: #fff;
+    font-weight: bold;
+    border-radius: 4px 4px 0 0;
+}
+
+.im-modal-cuerpo {
+    padding: 12px 14px;
+    overflow: auto;
+}
+
+.im-modal-pie {
+    padding: 10px 14px;
+    border-top: 1px solid #3d4d5c;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.im-elegida {
+    border-color: #fc0;
+    box-shadow: 0 0 0 1px #fc0 inset;
+}
+
+.im-nuevo {
+    margin-top: 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.im-nuevo-preview {
+    margin-top: 12px;
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    border: 1px solid #33424f;
+    border-radius: 3px;
+    background: #1b2733;
+    padding: 10px;
+}
+
+.im-nuevo-preview img {
+    width: 85px;
+    height: 85px;
+    border-radius: 6px;
+    background: #101820;
+}
+
+.im-nuevo-texto p {
+    margin: 0 0 8px 0;
+    color: #c7d2db;
+    line-height: 1.5;
+}
+
+.im-campo {
+    display: block;
+    margin-bottom: 8px;
+    color: #cfd8e0;
+}
+
+.im-campo input {
+    margin-left: 6px;
+    padding: 4px 6px;
+    width: 200px;
+    background: #16202a;
+    border: 1px solid #3d4d5c;
+    color: #e8e8e8;
+    border-radius: 3px;
+}
+
+.im-acciones {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.im-pie-izq { display: flex; gap: 8px; }
+
+.im-bib-acciones {
+    margin-top: 12px;
+    padding: 10px;
+    border: 1px solid #33424f;
+    border-radius: 3px;
+    background: #1b2733;
+}
+
+.im-editor-fila {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+}
+
+.im-editor-fila img {
+    width: 85px;
+    height: 85px;
+    border-radius: 6px;
+    background: #101820;
+}
+
+.im-editor-datos { flex: 1; }
+
+.im-editor-titulo {
+    margin: 0 0 8px 0;
+    color: #fff;
+    font-weight: bold;
+}

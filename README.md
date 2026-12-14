@@ -1,0 +1,134 @@
+# IconManager for Asuswrt-Merlin
+
+Custom client icons for the router's **Network Map**: pick a brand icon per
+device, keep your own icon library with your own names, and change them from
+the WebUI without touching DHCP or nvram.
+
+It adds its own tab next to the stock pages and uses the same mechanism the
+firmware already uses for user icons, so the router keeps working exactly as
+before if you remove it.
+
+> **Status:** built and tested in a Docker lab that mimics Merlin 3004
+> (BusyBox, no bash, no jq, 63 MB JFFS). It has not been run on a real router
+> yet, so treat it as experimental. See [Limitations](#limitations).
+
+The WebUI and the code comments are in Spanish.
+
+## What it does
+
+- **Per-device icons.** One list of your clients; click a row and pick an icon.
+- **A real library.** Icons live in `/jffs/addons/IconManager.d/icons` with the
+  name you choose, not taken from the device hostname.
+- **Add icons from your PC.** PNG or JPEG from your computer, resized to
+  85x85 in the browser before uploading.
+- **No duplicate images.** Every icon is stored once and referenced by the MD5
+  of the file, so the library costs one copy even if ten devices use it.
+- **Import what you already have.** If your devices already have icons set
+  through the stock WebUI, one click copies them into the library.
+
+## Requirements
+
+- Asuswrt-Merlin **3004 or newer** (it uses the `am_addons` WebUI hooks).
+- **JFFS custom scripts** enabled.
+- SSH access to install it.
+
+## Install
+
+One line, over SSH on the router:
+
+```sh
+curl -fsL "https://github.com/figorr/MerlinIconManager/releases/latest/download/IconManager.sh" -o /tmp/IconManager.sh && sh /tmp/IconManager.sh
+```
+
+It checks JFFS, `curl`/`wget` and free space first, copies the addon to
+`/jffs/addons/IconManager.d/`, hooks `services-start` and `service-event`, and
+publishes the tab.
+
+Then open **Addons → IconManager**. If the tab does not show up, reload with
+Ctrl+F5; the installer also prints a direct link (`/user/userN.asp`).
+
+Options:
+
+```sh
+sh IconManager.sh check        # only check the requirements, change nothing
+sh IconManager.sh --no-webui   # install, do not publish the tab
+sh IconManager.sh --no-menu    # publish the page without a menu entry
+sh IconManager.sh --forzar     # continue even if JFFS looks disabled
+```
+
+No internet on the router? Grab the `IconManager-*.tar.gz` from the releases
+page, copy it over, extract and run `sh install.sh`.
+
+## What it changes on your router
+
+- `/jffs/addons/IconManager.d/` – the addon and its icon library.
+- `/jffs/usericon/` – one `<MAC>.log` per device, plus `usericon_md5.json`,
+  exactly as the firmware's own icon uploader writes them.
+- Two tagged blocks in `/jffs/scripts/services-start` and
+  `/jffs/scripts/service-event`.
+- `/www/user/userN.asp` and `/www/user/iconmanager/` – the page. That is RAM
+  and disappears on reboot; `services-start` puts it back.
+
+It does **not** touch nvram, dnsmasq, DHCP reservations or any router setting.
+There is no `nvram set` anywhere in the code.
+
+## Using it
+
+**Click a device** → pick an icon from the library, or add one from your PC.
+That window does nothing else.
+
+**Editar biblioteca** (above the list) → manage the library: rename, replace
+the image, delete, and add icons that are not tied to any device.
+
+## Commands
+
+```sh
+/jffs/addons/IconManager.d/IconManager.sh status
+/jffs/addons/IconManager.d/IconManager.sh list
+/jffs/addons/IconManager.d/IconManager.sh devices
+/jffs/addons/IconManager.d/IconManager.sh verify
+/jffs/addons/IconManager.d/IconManager.sh backup
+/jffs/addons/IconManager.d/IconManager.sh restore <tar.gz>
+```
+
+Run it with no arguments for the full help.
+
+## Uninstall
+
+```sh
+sh /jffs/addons/IconManager.d/IconManager.sh uninstall
+```
+
+That removes the hooks, the page and the addon. **Your icons stay** in
+`/jffs/usericon/`. Add `--purge` to also delete the library and backups.
+
+## How it works
+
+- The firmware's own icon uploader posts `custom_usericon=<MAC>><dataURI>` and
+  writes `/jffs/usericon/<MAC>.log` with one line of `data:image/png;base64,...`.
+  IconManager writes the same files, through the same page fields, so there is
+  no new format to maintain.
+- `usericon_md5.json` stores the MD5 of each `.log`; it is regenerated
+  atomically after every change.
+- The library is a folder of `<name>.log` files plus `index.json`, which maps
+  the MD5 to the visible name. Renaming does not move or copy any image.
+- Actions go through `action_script=start_IconManager_<action>`, the same route
+  every Merlin addon uses.
+- Icons added without a device use the fake MAC `000000000000`; the script
+  moves the file into the library and deletes the fake entry straight away.
+
+## Limitations
+
+- **Not tested on real hardware yet.** The part that needs confirmation is that
+  `start_apply.htm` forwards `custom_usericon` from a third-party page.
+- The WebUI only knows the devices that are in the DHCP list
+  (`/jffs/addons/YazDHCP.d/DHCP_clients`, i.e. YazDHCP). Without that file the
+  list is empty, though assigning icons by MAC from the command line works.
+- Icons are 85x85 PNG. JPEGs uploaded through the stock WebUI are read fine but
+  the addon always writes PNG.
+- `webui mount` binds files into `/www`, so a reboot clears them until
+  `services-start` runs again.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

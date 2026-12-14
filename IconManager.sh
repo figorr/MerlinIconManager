@@ -1,0 +1,1425 @@
+#!/bin/sh
+# -----------------------------------------------------------------------------
+# IconManager.sh - addon de iconos de cliente para Asuswrt-Merlin
+#
+# PROTOTIPO DE LABORATORIO. No instalar en el router de casa.
+#
+# No toca nvram, dnsmasq ni DHCP: solo gestiona /jffs/usericon y se engancha a
+# services-start / service-event con un bloque marcado que se puede quitar
+# dejando el resto del fichero intacto.
+#
+# Uso:
+#   IconManager.sh install | uninstall [--purge]
+#   IconManager.sh start | stop | restart | status
+#   IconManager.sh verify | backup | restore <tar.gz>
+#   IconManager.sh list | set <MAC> <png> | del <MAC>
+#   IconManager.sh devices [filtro] | icons
+#   IconManager.sh assign <MAC|IP|equipo> <icono.png> | unassign <...>
+#   IconManager.sh pending | apply [--dry-run]
+#   IconManager.sh webui mount [--menu] | unmount | data | status
+#   IconManager.sh service_event <accion> [servicio]
+#   IconManager.sh about | help
+#
+# Variables:
+#   IM_ROOT   raiz tipo /jffs (por defecto /jffs); util para el laboratorio
+#   ICON_DIR  carpeta de iconos (por defecto $IM_ROOT/usericon)
+#   IM_KEEP   copias de seguridad a conservar (por defecto 10)
+#
+# Codigo propio. No se copia nada de YazDHCP (GPLv3).
+# -----------------------------------------------------------------------------
+set -u
+
+IM_VERSION='0.1.0'
+IM_ROOT=${IM_ROOT:-/jffs}
+ICON_DIR=${ICON_DIR:-$IM_ROOT/usericon}
+IM_KEEP=${IM_KEEP:-10}
+
+ADDON_DIR="$IM_ROOT/addons/IconManager.d"
+SCRIPTS_DIR="$IM_ROOT/scripts"
+BACKUP_DIR="$ADDON_DIR/backups"
+LAUNCHER="$SCRIPTS_DIR/IconManager"
+
+ASSIGN_JSON="$ADDON_DIR/assignments.json"
+ICONS_DIR=${ICONS_DIR:-$ADDON_DIR/icons}
+ICONS_INDEX="$ICONS_DIR/index.json"
+DHCP_CSV=${DHCP_CSV:-$IM_ROOT/addons/YazDHCP.d/DHCP_clients}
+
+# WebUI: en el router es /www; en el laboratorio se puede apuntar a otra raiz.
+WEB_ROOT=${WEB_ROOT:-/www}
+WEB_DIR="$WEB_ROOT/user"
+WEB_ASSETS="$WEB_DIR/iconmanager"
+MENU_TREE_REAL="$WEB_ROOT/require/modules/menuTree.js"
+MENU_TREE_TMP=/tmp/menuTree.js
+CSS_REAL="$WEB_ROOT/index_style.css"
+CSS_TMP=/tmp/index_style.css
+ORIG_DIR=/tmp/iconmanager.orig
+WEB_PAGE_NAME=''
+
+MARK_BEGIN='# >>> IconManager >>>'
+MARK_END='# <<< IconManager <<<'
+FIRMA_LANZADOR='# Lanzador generado por IconManager'
+
+SRC_DIR=$(cd "$(dirname "$0")" 2>/dev/null && pwd)
+
+if [ ! -f "$SRC_DIR/common.sh" ]; then
+    echo "ERROR: falta common.sh junto a IconManager.sh" >&2
+    exit 1
+fi
+. "$SRC_DIR/common.sh"
+
+# --- mensajes ---------------------------------------------------------------
+
+log()  { echo "$*"; }
+aviso() { echo "AVISO: $*" >&2; }
+err()  { echo "ERROR: $*" >&2; }
+
+morir() {
+    err "$*"
+    exit 1
+}
+
+# --- utilidades -------------------------------------------------------------
+
+comprobar_instalado() {
+    [ -f "$ADDON_DIR/iconctl.sh" ] || morir "el addon no esta instalado en $ADDON_DIR (ejecuta: IconManager.sh install)"
+}
+
+preparar_raiz() {
+    mkdir -p "$IM_ROOT" 2>/dev/null || morir "no se puede escribir en $IM_ROOT"
+}
+
+iconctl() {
+    ICON_ROOT="$ICON_DIR" sh "$ADDON_DIR/iconctl.sh" "$@"
+}
+
+ultimo_byte() {
+    if [ -s "$1" ]; then
+        xxd -p -s $(($(wc -c < "$1") - 1)) -l 1 "$1" | tr -d '\n'
+    else
+        echo ''
+    fi
+}
+
+bloque_gancho() {
+    cat <<FIN
+$MARK_BEGIN
+[ -x "$ADDON_DIR/IconManager.sh" ] && "$ADDON_DIR/IconManager.sh" $1 >/dev/null 2>&1
+$MARK_END
+FIN
+}
+
+gancho_poner() {
+    archivo=$1
+    accion=$2
+
+    mkdir -p "$(dirname "$archivo")" || return 1
+
+    if [ ! -f "$archivo" ]; then
+        printf '#!/bin/sh\n' > "$archivo" || return 1
+        chmod 0755 "$archivo"
+    fi
+
+    if grep -qF "$MARK_BEGIN" "$archivo"; then
+        return 0
+    fi
+
+    if [ "$(ultimo_byte "$archivo")" != "0a" ]; then
+        printf '\n' >> "$archivo"
+    fi
+
+    bloque_gancho "$accion" >> "$archivo" || return 1
+    chmod 0755 "$archivo"
+    return 0
+}
+
+gancho_quitar() {
+    archivo=$1
+    [ -f "$archivo" ] || return 0
+    grep -qF "$MARK_BEGIN" "$archivo" || return 0
+
+    tmp=$archivo.tmp.$$
+    awk -v ini="$MARK_BEGIN" -v fin="$MARK_END" '
+        $0 == ini { dentro = 1; next }
+        $0 == fin { dentro = 0; next }
+        dentro != 1 { print }
+    ' "$archivo" > "$tmp" || { rm -f "$tmp"; return 1; }
+
+    mv "$tmp" "$archivo" || return 1
+    return 0
+}
+
+# --- copias de seguridad ----------------------------------------------------
+
+rotar_copias() {
+    conservar=$1
+    lista=$(ls -1 "$BACKUP_DIR"/usericon_*.tar.gz 2>/dev/null | sort)
+    [ -n "$lista" ] || return 0
+
+    total=$(printf '%s\n' "$lista" | wc -l | tr -d ' ')
+    [ "$total" -gt "$conservar" ] || return 0
+
+    sobra=$((total - conservar))
+    printf '%s\n' "$lista" | head -n "$sobra" | while IFS= read -r viejo; do
+        [ -n "$viejo" ] && rm -f "$viejo"
+    done
+    return 0
+}
+
+cmd_backup() {
+    comprobar_instalado
+    mkdir -p "$BACKUP_DIR" || morir "no se puede crear $BACKUP_DIR"
+    [ -d "$ICON_DIR" ] || morir "no existe la carpeta de iconos: $ICON_DIR"
+
+    ts=$(date +%Y%m%d_%H%M%S)
+    archivo="$BACKUP_DIR/usericon_$ts.tar.gz"
+    n=2
+    while [ -f "$archivo" ]; do
+        archivo="$BACKUP_DIR/usericon_${ts}_$n.tar.gz"
+        n=$((n + 1))
+    done
+
+    padre=$(dirname "$ICON_DIR")
+    hijo=$(basename "$ICON_DIR")
+
+    escenario=/tmp/iconmanager_backup.$$
+    rm -rf "$escenario"
+    mkdir -p "$escenario" || morir "no se puede preparar la copia"
+    cp -a "$ICON_DIR" "$escenario/$hijo" 2>/dev/null || { rm -rf "$escenario"; morir "no se pudo copiar $hijo"; }
+    if [ -d "$ICONS_DIR" ]; then
+        cp -a "$ICONS_DIR" "$escenario/icons" 2>/dev/null
+    fi
+
+    if ! tar -czf "$archivo" -C "$escenario" "$hijo" icons 2>/dev/null; then
+        tar -czf "$archivo" -C "$escenario" "$hijo" || { rm -rf "$escenario"; morir "fallo al crear la copia"; }
+    fi
+    rm -rf "$escenario"
+
+    rotar_copias "$IM_KEEP"
+    echo "$archivo"
+}
+
+cmd_restore() {
+    comprobar_instalado
+    [ $# -ge 1 ] || morir "uso: IconManager.sh restore <archivo.tar.gz>"
+    archivo=$1
+    [ -f "$archivo" ] || morir "no existe el archivo: $archivo"
+
+    if tar -tzf "$archivo" | grep -Eq '(^/)|(^|/)\.\.(/|$)'; then
+        morir "el tar contiene rutas no seguras; no se restaura"
+    fi
+
+    if ! tar -tzf "$archivo" >/dev/null 2>&1; then
+        morir "el tar esta danado o no es un gzip valido"
+    fi
+
+    previo=$(cmd_backup) || morir "no se pudo hacer la copia previa"
+    log "Copia previa: $previo"
+
+    escenario=/tmp/iconmanager_restore.$$
+    rm -rf "$escenario"
+    mkdir -p "$escenario" || morir "no se puede preparar la restauracion"
+    tar -xzf "$archivo" -C "$escenario" || { rm -rf "$escenario"; morir "fallo al extraer"; }
+
+    if [ -d "$escenario/$(basename "$ICON_DIR")" ]; then
+        mkdir -p "$ICON_DIR"
+        cp -a "$escenario/$(basename "$ICON_DIR")/." "$ICON_DIR/" || { rm -rf "$escenario"; morir "fallo al restaurar los iconos"; }
+    fi
+    if [ -d "$escenario/icons" ]; then
+        mkdir -p "$ICONS_DIR"
+        cp -a "$escenario/icons/." "$ICONS_DIR/" || { rm -rf "$escenario"; morir "fallo al restaurar la biblioteca"; }
+    fi
+    rm -rf "$escenario"
+
+    [ -f "$ICON_DIR/usericon_md5.json" ] || aviso "tras restaurar no hay usericon_md5.json en $ICON_DIR"
+    log "Restaurado en $ICON_DIR y la biblioteca"
+}
+
+# --- instalacion ------------------------------------------------------------
+
+cmd_install() {
+    preparar_raiz
+
+    # Si ya hay un lanzador ajeno, se aborta ANTES de crear o copiar nada.
+    if [ -f "$LAUNCHER" ] && ! grep -qF "$FIRMA_LANZADOR" "$LAUNCHER"; then
+        morir "$LAUNCHER ya existe y no lo ha creado este addon; no se toca"
+    fi
+
+    mkdir -p "$ADDON_DIR" "$BACKUP_DIR" "$SCRIPTS_DIR" || morir "no se puede crear $ADDON_DIR o $SCRIPTS_DIR"
+
+    if [ "$SRC_DIR" != "$ADDON_DIR" ]; then
+        cp "$SRC_DIR/IconManager.sh" "$ADDON_DIR/IconManager.sh" 2>/dev/null || \
+            morir "no se encuentra IconManager.sh junto a este script"
+        cp "$SRC_DIR/iconctl.sh" "$ADDON_DIR/iconctl.sh" 2>/dev/null || \
+            morir "no se encuentra iconctl.sh junto a este script"
+        cp "$SRC_DIR/common.sh" "$ADDON_DIR/common.sh" 2>/dev/null || \
+            morir "no se encuentra common.sh junto a este script"
+
+        if [ -d "$SRC_DIR/web" ]; then
+            mkdir -p "$ADDON_DIR/web"
+            cp "$SRC_DIR/web/"* "$ADDON_DIR/web/" 2>/dev/null || \
+                morir "no se pudieron copiar los ficheros web"
+        fi
+    fi
+    chmod 0755 "$ADDON_DIR/IconManager.sh" "$ADDON_DIR/iconctl.sh"
+    mkdir -p "$ICONS_DIR" "$BACKUP_DIR"
+    preparar_indice
+
+    printf '%s\n' "$IM_VERSION" > "$ADDON_DIR/version"
+    [ -f "$ADDON_DIR/assignments.json" ] || printf '{}\n' > "$ADDON_DIR/assignments.json"
+
+    if [ ! -d "$ICON_DIR" ]; then
+        mkdir -p "$ICON_DIR" || morir "no se puede crear $ICON_DIR"
+    fi
+    [ -f "$ICON_DIR/usericon_md5.json" ] || printf '{}\n' > "$ICON_DIR/usericon_md5.json"
+
+    cat > "$LAUNCHER" <<FIN
+#!/bin/sh
+$FIRMA_LANZADOR
+exec "$ADDON_DIR/IconManager.sh" "\$@"
+FIN
+    chmod 0755 "$LAUNCHER" || morir "no se puede hacer ejecutable $LAUNCHER"
+
+    gancho_poner "$SCRIPTS_DIR/services-start" start || morir "no se pudo enganchar services-start"
+    gancho_poner "$SCRIPTS_DIR/service-event" 'service_event "$@"' || morir "no se pudo enganchar service-event"
+
+    log "IconManager $IM_VERSION instalado en $ADDON_DIR"
+    log "Lanzador: $LAUNCHER"
+    log "Iconos:   $ICON_DIR"
+    log "Copias:   $BACKUP_DIR"
+}
+
+cmd_uninstall() {
+    purgar=0
+    [ "${1:-}" = "--purge" ] && purgar=1
+
+    gancho_quitar "$SCRIPTS_DIR/services-start"
+    gancho_quitar "$SCRIPTS_DIR/service-event"
+
+    # Quitar antes la pagina web, para no dejar una pestana apuntando a nada.
+    if [ -d "$WEB_DIR" ]; then
+        cmd_webui_unmount >/dev/null 2>&1
+    fi
+
+    if [ -f "$LAUNCHER" ] && grep -qF "$FIRMA_LANZADOR" "$LAUNCHER"; then
+        rm -f "$LAUNCHER"
+    fi
+
+    if [ -d "$ADDON_DIR" ]; then
+        if [ "$purgar" -eq 1 ]; then
+            rm -rf "$ADDON_DIR"
+            # Un uninstall anterior pudo apartar las copias aqui: purge las limpia.
+            for viejo in "$IM_ROOT/addons"/IconManager.backups_*; do
+                [ -d "$viejo" ] && rm -rf "$viejo"
+            done
+            log "Addon y copias eliminados"
+        else
+            if [ -d "$BACKUP_DIR" ] && [ -n "$(ls -A "$BACKUP_DIR" 2>/dev/null)" ]; then
+                ts=$(date +%Y%m%d_%H%M%S)
+                destino="$IM_ROOT/addons/IconManager.backups_$ts"
+                mv "$BACKUP_DIR" "$destino" && log "Copias conservadas en $destino"
+            fi
+            rm -rf "$ADDON_DIR"
+            log "Addon eliminado (los iconos no se tocan)"
+        fi
+    fi
+
+    log "Iconos intactos en $ICON_DIR"
+}
+
+# --- estado y servicio ------------------------------------------------------
+
+cmd_start() {
+    comprobar_instalado
+    mkdir -p "$ADDON_DIR" "$BACKUP_DIR" 2>/dev/null
+    date > "$ADDON_DIR/.running" 2>/dev/null
+    log "IconManager $IM_VERSION activo"
+}
+
+cmd_stop() {
+    rm -f "$ADDON_DIR/.running" 2>/dev/null
+    log "IconManager detenido"
+}
+
+cmd_restart() {
+    cmd_stop
+    cmd_start
+}
+
+cmd_status() {
+    comprobar_instalado
+    log "IconManager $IM_VERSION"
+    log "  addon:   $ADDON_DIR"
+    log "  iconos:  $ICON_DIR"
+    log "  copias:  $BACKUP_DIR"
+
+    if [ -f "$ADDON_DIR/.running" ]; then
+        log "  estado:  activo desde $(cat "$ADDON_DIR/.running")"
+    else
+        log "  estado:  detenido"
+    fi
+
+    if [ -d "$ICON_DIR" ]; then
+        total=$(find "$ICON_DIR" -maxdepth 1 -name '*.log' 2>/dev/null | wc -l | tr -d ' ')
+        entradas=$(json_count "$ICON_DIR/usericon_md5.json")
+        log "  iconos:  $total .log, $entradas entradas JSON"
+        log "  pendientes: $(json_count "$ASSIGN_JSON")"
+        df -h "$ICON_DIR" 2>/dev/null | tail -n 1 | sed 's/^/  espacio: /'
+    else
+        aviso "no existe $ICON_DIR"
+    fi
+
+    if [ -f "$SCRIPTS_DIR/services-start" ] && grep -qF "$MARK_BEGIN" "$SCRIPTS_DIR/services-start"; then
+        log "  arranque: enganchado en services-start"
+    else
+        log "  arranque: no enganchado"
+    fi
+}
+
+cmd_service_event() {
+    # Formas posibles:
+    #   service-event start IconManager
+    #   service-event start_IconManager
+    #   service-event start IconManager_assign_<MAC>_<icono>
+    accion=${1:-}
+    servicio=${2:-}
+
+    caso=$accion
+    [ -n "$servicio" ] && caso="${accion}_${servicio}"
+
+    case "$caso" in
+        start_IconManager|restart_IconManager)
+            cmd_start
+            ;;
+        start_IconManager_*|restart_IconManager_*)
+            resto=${caso#*_IconManager}
+            resto=${resto#_}
+
+            case "$resto" in
+                apply)
+                    cmd_apply
+                    ;;
+                backup)
+                    cmd_backup >/dev/null
+                    ;;
+                assign_*)
+                    argumentos=${resto#assign_}
+                    mac=${argumentos%%_*}
+                    icono=${argumentos#*_}
+                    if [ -z "$icono" ] || [ "$icono" = "$argumentos" ]; then
+                        err "evento sin icono: $caso"
+                    else
+                        cmd_assign "$mac" "$icono"
+                    fi
+                    ;;
+                unassign_*)
+                    cmd_unassign "${resto#unassign_}"
+                    ;;
+                use_*)
+                    argumentos=${resto#use_}
+                    mac=${argumentos%%_*}
+                    suma=${argumentos#*_}
+                    if [ -z "$suma" ] || [ "$suma" = "$argumentos" ]; then
+                        err "evento sin icono: $caso"
+                    else
+                        cmd_use "$mac" "$suma"
+                    fi
+                    ;;
+                clear_*)
+                    cmd_clear "${resto#clear_}"
+                    ;;
+                adopt_*)
+                    argumentos=${resto#adopt_}
+                    mac=${argumentos%%_*}
+                    nombre=${argumentos#*_}
+                    if [ -z "$nombre" ] || [ "$nombre" = "$argumentos" ]; then
+                        err "evento sin nombre: $caso"
+                    else
+                        cmd_adopt "$mac" "$nombre"
+                    fi
+                    ;;
+                rename_*)
+                    argumentos=${resto#rename_}
+                    suma=${argumentos%%_*}
+                    nuevo=${argumentos#*_}
+                    if [ -z "$nuevo" ] || [ "$nuevo" = "$argumentos" ]; then
+                        err "evento sin nombre: $caso"
+                    else
+                        cmd_rename "$suma" "$nuevo"
+                    fi
+                    ;;
+                forget_*)
+                    cmd_forget "${resto#forget_}"
+                    ;;
+                libraryadd_*)
+                    cmd_library_add "${resto#libraryadd_}"
+                    ;;
+                libraryimport)
+                    cmd_library_import
+                    ;;
+                *)
+                    : # evento desconocido
+                    ;;
+            esac
+            ;;
+        *)
+            : # cualquier otro evento no nos incumbe
+            ;;
+    esac
+
+    # Si la pagina esta montada, refrescar sus datos.
+    if detectar_slot_web >/dev/null 2>&1; then
+        cmd_webui_data >/dev/null 2>&1
+    fi
+
+    exit 0
+}
+
+# --- asignaciones -----------------------------------------------------------
+
+# Devuelve "MAC<TAB>IP<TAB>EQUIPO" de las filas que coincidan por MAC, IP o
+# nombre de equipo (sin distinguir mayusculas en el nombre).
+buscar_dispositivo() {
+    texto=$1
+    mac=$(normalizar_mac "$texto")
+    mac_valida "$mac" || mac=''
+
+    [ -f "$DHCP_CSV" ] || return 0
+
+    awk -F',' -v m="$mac" -v t="$texto" '
+        NR > 1 {
+            sub(/\r$/, "", $1)
+            sub(/\r$/, "", $2)
+            sub(/\r$/, "", $3)
+            limpia = $1
+            gsub(/[:.-]/, "", limpia)
+            limpia = toupper(limpia)
+            if ((m != "" && limpia == m) || $2 == t || tolower($3) == tolower(t)) {
+                print limpia "\t" $2 "\t" $3
+            }
+        }' "$DHCP_CSV"
+}
+
+# Igual que buscar_dispositivo, pero exige un unico resultado.
+resolver_uno() {
+    texto=$1
+    resultados=$(buscar_dispositivo "$texto")
+
+    if [ -z "$resultados" ]; then
+        err "no se encontro '$texto' en $DHCP_CSV"
+        return 1
+    fi
+
+    cuantos=$(printf '%s\n' "$resultados" | wc -l | tr -d ' ')
+    if [ "$cuantos" -gt 1 ]; then
+        err "'$texto' coincide con $cuantos dispositivos; usa la MAC:"
+        printf '%s\n' "$resultados" | cut -f1,3 | sed 's/^/  /' >&2
+        return 1
+    fi
+
+    printf '%s\n' "$resultados" | cut -f1
+}
+
+cmd_icons() {
+    [ -d "$ICONS_DIR" ] || morir "no existe la carpeta de iconos: $ICONS_DIR"
+    printf '%-26s %8s %-9s %s\n' ICONO BYTES TAMANO ESTADO
+    hay=0
+    for f in "$ICONS_DIR"/*.log "$ICONS_DIR"/*.png "$ICONS_DIR"/*.PNG; do
+        [ -f "$f" ] || continue
+        hay=1
+        nombre=$(basename "$f")
+        tam=$(wc -c < "$f" | tr -d ' ')
+
+        case "$nombre" in
+            *.log)
+                tamano='-'
+                if es_data_uri "$f"; then
+                    estado='listo (.log)'
+                else
+                    estado='no es un data URI'
+                fi
+                ;;
+            *)
+                if es_png "$f"; then
+                    tamano=$(info_png "$f")
+                    if [ "$tamano" = "85x85" ]; then
+                        estado='ok'
+                    else
+                        estado='aviso: no es 85x85'
+                    fi
+                else
+                    tamano='-'
+                    estado='no es PNG'
+                fi
+                ;;
+        esac
+
+        printf '%-26s %8s %-9s %s\n' "$nombre" "$tam" "$tamano" "$estado"
+    done
+    [ "$hay" -eq 1 ] || log "No hay iconos en $ICONS_DIR"
+}
+
+cmd_devices() {
+    comprobar_instalado
+    [ -f "$DHCP_CSV" ] || morir "no existe el CSV de YazDHCP: $DHCP_CSV"
+
+    filtro=${1:-}
+    filtro_lc=$(printf '%s' "$filtro" | tr 'A-Z' 'a-z')
+    filtro_mac=$(normalizar_mac "$filtro")
+    mac_valida "$filtro_mac" || filtro_mac=''
+
+    # Una IPv4 completa se compara exacta; lo demas, por subcadena.
+    es_ip=0
+    puntos=$(printf '%s' "$filtro" | tr -cd '.' | wc -c | tr -d ' ')
+    case "$filtro" in
+        ''|*[!0-9.]*) es_ip=0 ;;
+        *) [ "$puntos" -eq 3 ] && es_ip=1 ;;
+    esac
+
+    printf '%-13s %-15s %-22s %-7s %s\n' MAC IP EQUIPO ICONO PENDIENTE
+    total=0
+    con=0
+    {
+        read -r cabecera
+        while IFS=',' read -r mac ip host resto; do
+            mac=$(printf '%s' "$mac" | tr -d '\r')
+            ip=$(printf '%s' "$ip" | tr -d '\r')
+            host=$(printf '%s' "$host" | tr -d '\r')
+
+            limpia=$(normalizar_mac "$mac")
+            mac_valida "$limpia" || continue
+
+            if [ -n "$filtro_lc" ]; then
+                if [ "$es_ip" -eq 1 ]; then
+                    [ "$ip" = "$filtro" ] || continue
+                elif [ -n "$filtro_mac" ] && [ "$limpia" = "$filtro_mac" ]; then
+                    : # MAC exacta, ya normalizada
+                else
+                    linea_lc=$(printf '%s %s %s' "$limpia" "$ip" "$host" | tr 'A-Z' 'a-z')
+                    case "$linea_lc" in
+                        *"$filtro_lc"*) : ;;
+                        *) continue ;;
+                    esac
+                fi
+            fi
+
+            total=$((total + 1))
+            if [ -f "$ICON_DIR/$limpia.log" ]; then
+                estado='si'
+                con=$((con + 1))
+            else
+                estado='-'
+            fi
+
+            pend=$(json_get "$ASSIGN_JSON" "$limpia")
+            [ -n "$pend" ] || pend='-'
+            printf '%-13s %-15s %-22s %-7s %s\n' "$limpia" "$ip" "$host" "$estado" "$pend"
+        done
+    } < "$DHCP_CSV"
+
+    log ""
+    log "Dispositivos: $total   con icono: $con   pendientes: $(json_count "$ASSIGN_JSON")"
+}
+
+cmd_assign() {
+    [ $# -eq 2 ] || morir "uso: IconManager.sh assign <MAC|IP|equipo> <icono.png>"
+    comprobar_instalado
+
+    icono=$2
+    case "$icono" in
+        */*|..*) morir "el icono debe ser un nombre de fichero dentro de $ICONS_DIR" ;;
+    esac
+
+    ruta="$ICONS_DIR/$icono"
+    [ -f "$ruta" ] || morir "no existe el icono: $ruta"
+
+    case "$icono" in
+        *.log)
+            es_data_uri "$ruta" || morir "el .log no es un icono valido: $icono"
+            ;;
+        *.png|*.PNG)
+            es_png "$ruta" || morir "el icono no es un PNG valido: $icono"
+            ;;
+        *)
+            morir "el icono debe ser .png o .log: $icono"
+            ;;
+    esac
+
+    json_valid "$ASSIGN_JSON" || morir "$ASSIGN_JSON no es un JSON valido"
+
+    mac=$(resolver_uno "$1") || exit 1
+
+    json_set "$ASSIGN_JSON" "$mac" "$icono" || morir "no se pudo guardar la asignacion"
+    log "$mac -> $icono (pendiente; usa 'apply' para escribir el icono)"
+}
+
+# Aplica a una MAC un icono ya existente, identificado por su MD5.
+cmd_use() {
+    [ $# -eq 2 ] || morir "uso interno: use <MAC> <md5>"
+    mac=$(normalizar_mac "$1")
+    mac_valida "$mac" || morir "MAC no valida: $1"
+    suma=$2
+
+    origen=''
+    for f in "$ICON_DIR"/*.log "$ICONS_DIR"/*.log; do
+        [ -f "$f" ] || continue
+        if [ "$(md5_de "$f")" = "$suma" ]; then
+            origen=$f
+            break
+        fi
+    done
+    [ -n "$origen" ] || morir "no hay ningun icono con ese MD5"
+
+    ICON_ROOT="$ICON_DIR" sh "$ADDON_DIR/iconctl.sh" set-log "$mac" "$origen" >/dev/null || \
+        morir "no se pudo escribir el icono de $mac"
+
+    log "$mac <- $(basename "$origen")"
+}
+
+# Cambia el nombre visible de un icono de la biblioteca. No mueve el fichero:
+# el nombre se guarda en icons/index.json, asociado al MD5.
+cmd_rename() {
+    [ $# -eq 2 ] || morir "uso: IconManager.sh rename <md5|nombre> <nuevo>"
+    nuevo=$(limpiar_nombre "$2")
+    [ -n "$nuevo" ] || morir "nombre nuevo vacio"
+
+    suma=$(buscar_md5 "$1") || morir "no existe el icono: $1"
+
+    preparar_indice
+    for clave in $(json_keys "$ICONS_INDEX"); do
+        [ "$clave" = "$suma" ] && continue
+        if [ "$(json_get "$ICONS_INDEX" "$clave")" = "$nuevo" ]; then
+            morir "ya existe otro icono llamado '$nuevo'"
+        fi
+    done
+
+    if [ -f "$ICONS_DIR/$nuevo.log" ] && [ "$(md5_de "$ICONS_DIR/$nuevo.log")" != "$suma" ]; then
+        morir "ya existe otro icono llamado '$nuevo'"
+    fi
+
+    json_set "$ICONS_INDEX" "$suma" "$nuevo" || morir "no se pudo guardar el nombre"
+    log "renombrado a '$nuevo'"
+}
+
+# Elimina un icono de la biblioteca. Los equipos conservan su copia.
+cmd_forget() {
+    [ $# -eq 1 ] || morir "uso interno: forget <md5>"
+    suma=$1
+
+    borrados=0
+    for f in "$ICONS_DIR"/*.log; do
+        [ -f "$f" ] || continue
+        if [ "$(md5_de "$f")" = "$suma" ]; then
+            rm -f "$f"
+            borrados=$((borrados + 1))
+        fi
+    done
+    [ "$borrados" -gt 0 ] || morir "no hay ningun icono de la biblioteca con ese MD5"
+
+    preparar_indice
+    json_del "$ICONS_INDEX" "$suma" 2>/dev/null || true
+    log "icono eliminado de la biblioteca"
+}
+
+# Quita el icono propio de una MAC.
+# Copia a la biblioteca los iconos que ya usan los equipos, con nombre generico.
+cmd_library_import() {
+    preparar_indice
+    [ -d "$ICON_DIR" ] || morir "no existe la carpeta de iconos"
+
+    lista=/tmp/iconmanager_bib_md5.$$
+    : > "$lista"
+    for g in "$ICONS_DIR"/*.log; do
+        [ -f "$g" ] || continue
+        md5_de "$g" >> "$lista"
+    done
+
+    nuevos=0
+    for f in "$ICON_DIR"/*.log; do
+        [ -f "$f" ] || continue
+        es_data_uri "$f" || continue
+
+        h=$(md5_de "$f")
+        grep -q "^$h$" "$lista" && continue
+
+        nombre="icono-$(printf '%s' "$h" | cut -c1-6)"
+        cp -f "$f" "$ICONS_DIR/$nombre.log" || continue
+        json_set "$ICONS_INDEX" "$h" "$nombre" || aviso "no se pudo guardar el nombre de $nombre"
+        printf '%s\n' "$h" >> "$lista"
+        nuevos=$((nuevos + 1))
+    done
+
+    rm -f "$lista"
+    log "$nuevos icono(s) importados a la biblioteca"
+}
+
+# Anade a la biblioteca el icono que el firmware dejo en la MAC ficticia.
+cmd_library_add() {
+    [ $# -eq 1 ] || morir "uso interno: libraryadd <nombre>"
+    nombre=$(limpiar_nombre "$1")
+    [ -n "$nombre" ] || morir "nombre vacio"
+
+    origen="$ICON_DIR/000000000000.log"
+    [ -f "$origen" ] || morir "el firmware no ha guardado el icono de biblioteca"
+
+    mkdir -p "$ICONS_DIR" || morir "no se puede crear $ICONS_DIR"
+    cp -f "$origen" "$ICONS_DIR/$nombre.log" || morir "no se pudo copiar a la biblioteca"
+
+    h=$(md5_de "$ICONS_DIR/$nombre.log")
+    preparar_indice
+    json_set "$ICONS_INDEX" "$h" "$nombre" || aviso "no se pudo guardar el nombre en el indice"
+
+    rm -f "$origen"
+    ICON_ROOT="$ICON_DIR" sh "$ADDON_DIR/iconctl.sh" del 000000000000 >/dev/null 2>&1 || true
+
+    log "icono '$nombre' anadido a la biblioteca"
+}
+
+# Quita el icono propio de una MAC.
+cmd_clear() {
+    [ $# -eq 1 ] || morir "uso interno: clear <MAC>"
+    mac=$(normalizar_mac "$1")
+    mac_valida "$mac" || morir "MAC no valida: $1"
+
+    ICON_ROOT="$ICON_DIR" sh "$ADDON_DIR/iconctl.sh" del "$mac" >/dev/null || \
+        morir "no se pudo quitar el icono de $mac"
+
+    log "$mac: icono eliminado"
+}
+
+limpiar_nombre() {
+    printf '%s' "$1" | tr -c 'A-Za-z0-9._-' '-' | sed 's/-\{2,\}/-/g; s/^-//; s/-$//'
+}
+
+preparar_indice() {
+    mkdir -p "$ICONS_DIR" 2>/dev/null
+    if [ ! -f "$ICONS_INDEX" ]; then
+        printf '{}\n' > "$ICONS_INDEX" 2>/dev/null
+    fi
+    json_valid "$ICONS_INDEX" || printf '{}\n' > "$ICONS_INDEX"
+    return 0
+}
+
+# Devuelve el MD5 de un icono de la biblioteca a partir de su MD5 o su nombre.
+buscar_md5() {
+    valor=$1
+
+    case "$valor" in
+        *[!0-9a-fA-F]*)
+            : # contiene algo que no es hexadecimal: es un nombre
+            ;;
+        *)
+            if [ ${#valor} -eq 32 ]; then
+                printf '%s\n' "$valor"
+                return 0
+            fi
+            ;;
+    esac
+
+    preparar_indice
+    for f in "$ICONS_DIR"/*.log; do
+        [ -f "$f" ] || continue
+        actual=$(md5_de "$f")
+        if [ "$(basename "$f" .log)" = "$valor" ] || \
+           [ "$(json_get "$ICONS_INDEX" "$actual")" = "$valor" ]; then
+            printf '%s\n' "$actual"
+            return 0
+        fi
+    done
+    return 1
+}
+
+etiqueta_icono() {
+    h=$1
+    nombre=$(json_get "$ICONS_INDEX" "$h" 2>/dev/null)
+    printf '%s\n' "$nombre"
+}
+
+# Recoge el icono que el firmware acaba de escribir para una MAC y lo guarda
+# en la biblioteca con un nombre. Usado tras subir desde la WebUI.
+cmd_adopt() {
+    [ $# -eq 2 ] || morir "uso interno: adopt <MAC> <nombre>"
+    mac=$(normalizar_mac "$1")
+    mac_valida "$mac" || morir "MAC no valida: $1"
+
+    nombre=$(limpiar_nombre "$2")
+    [ -n "$nombre" ] || morir "nombre de icono vacio"
+
+    archivo="$ICON_DIR/$mac.log"
+    [ -f "$archivo" ] || morir "el firmware no ha guardado el icono de $mac"
+
+    mkdir -p "$ICONS_DIR" || morir "no se puede crear $ICONS_DIR"
+    cp -f "$archivo" "$ICONS_DIR/$nombre.log" || morir "no se pudo copiar a la biblioteca"
+
+    h=$(md5_de "$ICONS_DIR/$nombre.log")
+    preparar_indice
+    json_set "$ICONS_INDEX" "$h" "$nombre" || aviso "no se pudo guardar el nombre en el indice"
+
+    ICON_ROOT="$ICON_DIR" sh "$ADDON_DIR/iconctl.sh" set-log "$mac" "$ICONS_DIR/$nombre.log" >/dev/null || \
+        morir "no se pudo actualizar usericon_md5.json"
+
+    log "$mac: icono '$nombre' subido y aplicado"
+}
+
+cmd_unassign() {
+    [ $# -eq 1 ] || morir "uso: IconManager.sh unassign <MAC|IP|equipo>"
+    comprobar_instalado
+    json_valid "$ASSIGN_JSON" || morir "$ASSIGN_JSON no es un JSON valido"
+
+    mac=$(resolver_uno "$1") || exit 1
+    actual=$(json_get "$ASSIGN_JSON" "$mac")
+
+    if [ -z "$actual" ]; then
+        log "$mac no tenia ninguna asignacion pendiente"
+        return 0
+    fi
+
+    json_del "$ASSIGN_JSON" "$mac" || morir "no se pudo actualizar $ASSIGN_JSON"
+    log "$mac: asignacion cancelada ($actual)"
+}
+
+cmd_pending() {
+    comprobar_instalado
+    json_valid "$ASSIGN_JSON" || morir "$ASSIGN_JSON no es un JSON valido"
+
+    claves=$(json_keys "$ASSIGN_JSON")
+    if [ -z "$claves" ]; then
+        log "No hay asignaciones pendientes."
+        return 0
+    fi
+
+    printf '%-13s %-26s %-22s %s\n' MAC ICONO EQUIPO FICHERO
+    for mac in $claves; do
+        icono=$(json_get "$ASSIGN_JSON" "$mac")
+        equipo=$(buscar_dispositivo "$mac" | cut -f3)
+        [ -n "$equipo" ] || equipo='(no esta en el CSV)'
+        if [ -f "$ICONS_DIR/$icono" ]; then
+            estado='si'
+        else
+            estado='FALTA'
+        fi
+        printf '%-13s %-26s %-22s %s\n' "$mac" "$icono" "$equipo" "$estado"
+    done
+}
+
+cmd_apply() {
+    comprobar_instalado
+    simulacion=0
+    [ "${1:-}" = "--dry-run" ] && simulacion=1
+
+    json_valid "$ASSIGN_JSON" || morir "$ASSIGN_JSON no es un JSON valido"
+
+    claves=$(json_keys "$ASSIGN_JSON")
+    if [ -z "$claves" ]; then
+        log "No hay asignaciones pendientes."
+        return 0
+    fi
+
+    if [ "$simulacion" -eq 0 ]; then
+        sobrescribe=0
+        for mac in $claves; do
+            [ -f "$ICON_DIR/$mac.log" ] && sobrescribe=1
+        done
+        if [ "$sobrescribe" -eq 1 ]; then
+            previa=$(cmd_backup) || morir "no se pudo hacer la copia previa"
+            log "Copia previa: $previa"
+        fi
+    fi
+
+    aplicados=0
+    fallos=0
+    for mac in $claves; do
+        icono=$(json_get "$ASSIGN_JSON" "$mac")
+        ruta="$ICONS_DIR/$icono"
+
+        if [ ! -f "$ruta" ]; then
+            err "$mac: falta el icono $icono"
+            fallos=$((fallos + 1))
+            continue
+        fi
+
+        if [ "$simulacion" -eq 1 ]; then
+            log "[simulacion] $mac -> $icono"
+            continue
+        fi
+
+        case "$icono" in
+            *.log) accion_icono='set-log' ;;
+            *)     accion_icono='set' ;;
+        esac
+
+        if ICON_ROOT="$ICON_DIR" sh "$ADDON_DIR/iconctl.sh" "$accion_icono" "$mac" "$ruta" >/dev/null 2>&1; then
+            if json_del "$ASSIGN_JSON" "$mac"; then
+                aplicados=$((aplicados + 1))
+                log "Aplicado $mac -> $icono"
+            else
+                err "$mac: se escribio el icono pero no se pudo limpiar la asignacion"
+                fallos=$((fallos + 1))
+            fi
+        else
+            err "$mac: fallo al escribir el icono"
+            fallos=$((fallos + 1))
+        fi
+    done
+
+    log ""
+    log "Aplicados: $aplicados   Fallos: $fallos"
+    [ "$fallos" -eq 0 ]
+}
+
+# --- WebUI ------------------------------------------------------------------
+
+detectar_slot_web() {
+    n=1
+    while [ $n -le 20 ]; do
+        if [ -f "$WEB_DIR/user$n.title" ] && grep -q '^IconManager$' "$WEB_DIR/user$n.title" 2>/dev/null; then
+            echo "user$n.asp"
+            return 0
+        fi
+        n=$((n + 1))
+    done
+    return 1
+}
+
+elegir_slot_web() {
+    actual=$(detectar_slot_web) && { echo "$actual"; return 0; }
+
+    n=1
+    while [ $n -le 20 ]; do
+        if [ ! -f "$WEB_DIR/user$n.asp" ]; then
+            echo "user$n.asp"
+            return 0
+        fi
+        n=$((n + 1))
+    done
+    return 1
+}
+
+# En el router, bind mount. Sin permisos (laboratorio), copia directa.
+montar_bind() {
+    umount "$2" 2>/dev/null
+    if mount -o bind "$1" "$2" 2>/dev/null; then
+        return 0
+    fi
+    cp -f "$1" "$2" 2>/dev/null || return 1
+    return 0
+}
+
+guardar_original() {
+    mkdir -p "$ORIG_DIR" 2>/dev/null || return 1
+    clave=$(printf '%s' "$1" | tr '/' '_')
+    [ -f "$ORIG_DIR/$clave" ] || cp -f "$1" "$ORIG_DIR/$clave" 2>/dev/null
+    return 0
+}
+
+restaurar_archivo() {
+    if umount "$1" 2>/dev/null; then
+        return 0
+    fi
+    clave=$(printf '%s' "$1" | tr '/' '_')
+    [ -f "$ORIG_DIR/$clave" ] && cp -f "$ORIG_DIR/$clave" "$1" 2>/dev/null
+    return 0
+}
+
+insertar_pestana() {
+    archivo=$1
+    pagina=$2
+    linea="{url: \"$pagina\", tabName: \"IconManager\"},"
+
+    antes=$(wc -l < "$archivo" | tr -d ' ')
+    tmp="$archivo.tmp.$$"
+
+    if grep -q 'menuName: "Addons"' "$archivo"; then
+        # Ya existe la seccion Addons (la crea connmon y compania): se coloca
+        # antes de su entrada de ayuda, que es el ancla estable.
+        awk -v linea="$linea" '
+            !hecho && /url: "javascript:var helpwindow=/ { print linea; hecho = 1 }
+            { print }
+        ' "$archivo" > "$tmp" || { rm -f "$tmp"; return 1; }
+    else
+        # Si no, se usa un ancla conocida del firmware 3004. Nunca se inventa
+        # una seccion: un menuTree roto dejaria el router sin menu.
+        awk -v linea="$linea" '
+            !hecho && /Advanced_WAdvanced_Content\.asp/ { print; print linea; hecho = 1; next }
+            { print }
+        ' "$archivo" > "$tmp" || { rm -f "$tmp"; return 1; }
+
+        if ! grep -qF "$linea" "$tmp"; then
+            rm -f "$tmp"
+            tmp="$archivo.tmp2.$$"
+            awk -v linea="$linea" '
+                !hecho && /Tools_OtherSettings\.asp/ { print; print linea; hecho = 1; next }
+                { print }
+            ' "$archivo" > "$tmp" || { rm -f "$tmp"; return 1; }
+        fi
+    fi
+
+    grep -qF "$linea" "$tmp" || { rm -f "$tmp"; return 1; }
+
+    despues=$(wc -l < "$tmp" | tr -d ' ')
+    if [ "$despues" -ne $((antes + 1)) ]; then
+        aviso "menuTree.js no tiene la forma esperada; no se toca"
+        rm -f "$tmp"
+        return 1
+    fi
+
+    mv "$tmp" "$archivo"
+}
+
+quitar_pestana() {
+    archivo=$1
+    pagina=$2
+    [ -f "$archivo" ] || return 0
+
+    tmp="$archivo.tmp.$$"
+    grep -vF "{url: \"$pagina\", tabName: \"IconManager\"}," "$archivo" > "$tmp"
+    mv "$tmp" "$archivo"
+}
+
+# Comprobacion barata antes de montar: llaves y corchetes cuadran.
+validar_menutree() {
+    archivo=$1
+    a=$(tr -cd '{' < "$archivo" | wc -c | tr -d ' ')
+    b=$(tr -cd '}' < "$archivo" | wc -c | tr -d ' ')
+    [ "$a" = "$b" ] || return 1
+    a=$(tr -cd '[' < "$archivo" | wc -c | tr -d ' ')
+    b=$(tr -cd ']' < "$archivo" | wc -c | tr -d ' ')
+    [ "$a" = "$b" ]
+}
+
+parchear_menutree() {
+    pagina=$WEB_PAGE_NAME
+    [ -n "$pagina" ] || return 1
+    [ -f "$MENU_TREE_REAL" ] || return 1
+
+    guardar_original "$MENU_TREE_REAL"
+    [ -f "$MENU_TREE_TMP" ] || cp -f "$MENU_TREE_REAL" "$MENU_TREE_TMP" || return 1
+
+    # Si el temporal quedo roto (parche anterior fallido), se rehace desde el
+    # original guardado, no desde el fichero ya montado.
+    if ! validar_menutree "$MENU_TREE_TMP"; then
+        clave=$(printf '%s' "$MENU_TREE_REAL" | tr '/' '_')
+        if [ -f "$ORIG_DIR/$clave" ]; then
+            cp -f "$ORIG_DIR/$clave" "$MENU_TREE_TMP" || return 1
+            aviso "menuTree.js temporal estaba roto; se rehace desde el original"
+        fi
+    fi
+
+    quitar_pestana "$MENU_TREE_TMP" "$pagina"
+
+    if ! insertar_pestana "$MENU_TREE_TMP" "$pagina"; then
+        aviso "menuTree.js no tiene la forma esperada; no se anade la pestana"
+        return 1
+    fi
+
+    if ! validar_menutree "$MENU_TREE_TMP"; then
+        aviso "el menuTree parcheado no cuadra; se descarta"
+        quitar_pestana "$MENU_TREE_TMP" "$pagina"
+        return 1
+    fi
+
+    montar_bind "$MENU_TREE_TMP" "$MENU_TREE_REAL" || return 1
+    return 0
+}
+
+parchear_css() {
+    [ -f "$CSS_REAL" ] || return 0
+    guardar_original "$CSS_REAL"
+    [ -f "$CSS_TMP" ] || cp -f "$CSS_REAL" "$CSS_TMP" || return 1
+
+    if ! grep -q '\.menu_Addons' "$CSS_TMP"; then
+        printf '.menu_Addons { background: url(ext/shared-jy/addons.png); }\n' >> "$CSS_TMP"
+    fi
+
+    montar_bind "$CSS_TMP" "$CSS_REAL"
+}
+
+cmd_webui_data() {
+    [ -d "$WEB_DIR" ] || morir "no existe $WEB_DIR; esto no parece una WebUI de Asuswrt"
+    mkdir -p "$WEB_ASSETS" || morir "no se puede crear $WEB_ASSETS"
+    preparar_indice
+
+    salida="$WEB_ASSETS/iconmanager.json"
+    tmp="$salida.tmp.$$"
+
+    pendientes=$(json_count "$ASSIGN_JSON")
+
+    # Mapa md5 -> nombre de icono, para saber cual usa ya cada dispositivo.
+    mapa_iconos=/tmp/iconmanager_mapa.$$
+    usos_iconos=/tmp/iconmanager_usos.$$
+    : > "$mapa_iconos"
+    : > "$usos_iconos"
+    for f in "$ICONS_DIR"/*.log "$ICONS_DIR"/*.png "$ICONS_DIR"/*.PNG; do
+        [ -f "$f" ] || continue
+        printf '%s %s\n' "$(md5_de "$f")" "$(basename "$f")" >> "$mapa_iconos"
+    done
+
+    {
+        printf '{"version":"%s","generated":"%s","pending":%s,"devices":[' \
+            "$IM_VERSION" "$(date '+%Y-%m-%d %H:%M:%S')" "$pendientes"
+
+        primero=1
+        if [ -f "$DHCP_CSV" ]; then
+            {
+                read -r cabecera
+                while IFS=',' read -r mac ip host resto; do
+                    mac=$(printf '%s' "$mac" | tr -d '\r"\\')
+                    ip=$(printf '%s' "$ip" | tr -d '\r"\\')
+                    host=$(printf '%s' "$host" | tr -d '\r"\\')
+
+                    limpia=$(normalizar_mac "$mac")
+                    mac_valida "$limpia" || continue
+
+                    tiene='false'
+                    imagen=''
+                    actual=''
+                    if [ -f "$ICON_DIR/$limpia.log" ] && [ "$(wc -c < "$ICON_DIR/$limpia.log")" -le 32768 ]; then
+                        tiene='true'
+                        imagen=$(tr -d '\n\r' < "$ICON_DIR/$limpia.log")
+                        hm=$(md5_de "$ICON_DIR/$limpia.log")
+                        actual=$(awk -v h="$hm" '$1 == h { print $2; exit }' "$mapa_iconos")
+                        printf '%s %s\n' "$hm" "$host" >> "$usos_iconos"
+                    fi
+
+                    asignado=$(json_get "$ASSIGN_JSON" "$limpia")
+
+                    puente=''
+                    [ $primero -eq 1 ] || puente=','
+                    printf '%s{"mac":"%s","ip":"%s","host":"%s","icon":%s,"img":"%s","assigned":"%s","current":"%s"}' \
+                        "$puente" "$limpia" "$ip" "$host" "$tiene" "$imagen" "$asignado" "$actual"
+                    primero=0
+                done
+            } < "$DHCP_CSV"
+        fi
+
+        printf '],"icons":['
+
+        # La galeria es la biblioteca con nombres: icons/<nombre>.log
+        pri=1
+        vistos=/tmp/iconmanager_vistos.$$
+        : > "$vistos"
+
+        for f in "$ICONS_DIR"/*.log; do
+            [ -f "$f" ] || continue
+            es_data_uri "$f" || continue
+
+            h=$(md5_de "$f")
+            grep -q "^$h\$" "$vistos" && continue
+            printf '%s\n' "$h" >> "$vistos"
+
+            datos=$(tr -d '\n\r' < "$f")
+            etiqueta=$(json_get "$ICONS_INDEX" "$h" 2>/dev/null)
+            [ -n "$etiqueta" ] || etiqueta=$(basename "$f" .log)
+            cuantos=$(grep -c "^$h " "$usos_iconos" 2>/dev/null | tr -d ' ')
+            [ -n "$cuantos" ] || cuantos=0
+
+            puente=''
+            [ $pri -eq 1 ] || puente=','
+            printf '%s{"id":"%s","label":"%s","count":%s,"data":"%s"}' \
+                "$puente" "$h" "$etiqueta" "$cuantos" "$datos"
+            pri=0
+        done
+
+        rm -f "$vistos"
+        printf ']}\n'
+    } > "$tmp"
+
+    if ! json_valid "$tmp"; then
+        rm -f "$tmp" "$mapa_iconos" "$usos_iconos"
+        morir "el JSON de la WebUI no ha salido valido"
+    fi
+
+    mv "$tmp" "$salida"
+    rm -f "$mapa_iconos" "$usos_iconos"
+}
+
+cmd_webui_mount() {
+    con_menu=0
+    [ "${1:-}" = "--menu" ] && con_menu=1
+
+    comprobar_instalado
+    [ -d "$WEB_DIR" ] || morir "no existe $WEB_DIR; esto no parece una WebUI de Asuswrt"
+    [ -f "$ADDON_DIR/web/iconmanager.asp" ] || morir "faltan los ficheros web en $ADDON_DIR/web"
+
+    # El firmware anuncia el soporte de addons con am_addons en rc_support.
+    if command -v nvram >/dev/null 2>&1; then
+        soporte=$(nvram get rc_support 2>/dev/null || echo '')
+        if [ -n "$soporte" ]; then
+            case "$soporte" in
+                *am_addons*) : ;;
+                *) aviso "el firmware no anuncia am_addons; la integracion podria no funcionar" ;;
+            esac
+        fi
+    fi
+
+    # helper.sh del firmware elige el primer hueco libre; si no esta, se busca.
+    pagina=''
+    if [ -f /usr/sbin/helper.sh ]; then
+        . /usr/sbin/helper.sh 2>/dev/null
+        am_get_webui_page "$ADDON_DIR/web/iconmanager.asp" 2>/dev/null
+        [ "${am_webui_page:-none}" != "none" ] && pagina=$am_webui_page
+    fi
+    if [ -z "$pagina" ]; then
+        pagina=$(elegir_slot_web) || morir "no hay ningun hueco userN.asp libre"
+    fi
+    WEB_PAGE_NAME=$pagina
+
+    mkdir -p "$WEB_ASSETS" || morir "no se puede crear $WEB_ASSETS"
+
+    cp -f "$ADDON_DIR/web/iconmanager.asp" "$WEB_DIR/$pagina" || morir "no se pudo copiar la pagina"
+    cp -f "$ADDON_DIR/web/iconmanager.css" "$WEB_ASSETS/iconmanager.css" || morir "no se pudo copiar el CSS"
+    cp -f "$ADDON_DIR/web/iconmanager.js" "$WEB_ASSETS/iconmanager.js" || morir "no se pudo copiar el JS"
+    printf 'IconManager\n' > "$WEB_DIR/$(echo "$pagina" | cut -d. -f1).title"
+
+    cmd_webui_data
+
+    log "Pagina montada: $WEB_DIR/$pagina"
+    log "URL directa: http://<router>/user/$pagina"
+
+    if [ "$con_menu" -eq 1 ]; then
+        if parchear_menutree; then
+            parchear_css
+            log "Entrada anadida al menu Addons (se quita con: webui unmount)"
+        else
+            aviso "sin entrada de menu; usa la URL directa"
+        fi
+    fi
+}
+
+cmd_webui_unmount() {
+    pagina=$(detectar_slot_web) || pagina=''
+    if [ -n "$pagina" ]; then
+        WEB_PAGE_NAME=$pagina
+    fi
+
+    if [ -f "$MENU_TREE_TMP" ] && [ -n "$pagina" ]; then
+        quitar_pestana "$MENU_TREE_TMP" "$pagina"
+        if grep -q 'url: "user[0-9]*\.asp"' "$MENU_TREE_TMP" 2>/dev/null; then
+            montar_bind "$MENU_TREE_TMP" "$MENU_TREE_REAL"
+        else
+            restaurar_archivo "$MENU_TREE_REAL"
+        fi
+    fi
+
+    if [ -n "$pagina" ]; then
+        rm -f "$WEB_DIR/$pagina" "$WEB_DIR/$(echo "$pagina" | cut -d. -f1).title"
+    fi
+    rm -rf "$WEB_ASSETS"
+
+    log "Pagina WebUI desmontada"
+}
+
+cmd_webui() {
+    sub=${1:-status}
+    [ $# -ge 1 ] && shift
+
+    case "$sub" in
+        mount)   cmd_webui_mount "$@" ;;
+        unmount) cmd_webui_unmount "$@" ;;
+        data)    cmd_webui_data ;;
+        status)
+            pagina=$(detectar_slot_web) || pagina=''
+            if [ -n "$pagina" ]; then
+                log "WebUI: montada en $WEB_DIR/$pagina"
+            else
+                log "WebUI: no montada"
+            fi
+            if [ -f "$MENU_TREE_TMP" ] && grep -q 'tabName: "IconManager"' "$MENU_TREE_TMP" 2>/dev/null; then
+                log "Menu: entrada presente"
+            else
+                log "Menu: sin entrada (usa la URL directa)"
+            fi
+            if [ -f "$WEB_ASSETS/iconmanager.json" ]; then
+                log "Datos: $(wc -c < "$WEB_ASSETS/iconmanager.json" | tr -d ' ') bytes"
+            fi
+            ;;
+        *)
+            err "webui: suborden desconocida: $sub (mount|unmount|data|status)"
+            return 1
+            ;;
+    esac
+}
+
+# --- ayuda ------------------------------------------------------------------
+
+cmd_about() {
+    echo "IconManager $IM_VERSION"
+    echo "Gestion de iconos de cliente para Asuswrt-Merlin."
+    echo "No usa nvram, no toca dnsmasq y no modifica DHCP."
+    echo "Formato: <MAC>.log con data:image/png;base64,... y usericon_md5.json."
+}
+
+cmd_help() {
+    cat <<FIN
+IconManager $IM_VERSION
+
+Uso: IconManager.sh <orden> [argumentos]
+
+  install                 instala el addon y engancha el arranque
+  uninstall [--purge]     quita el addon (--purge borra tambien las copias)
+  start | stop | restart  marca el addon como activo o detenido
+  status                  estado, numero de iconos y espacio libre
+  verify                  comprueba .log <-> usericon_md5.json
+  backup                  copia usericon en backups/ (rota las antiguas)
+  restore <tar.gz>        restaura una copia (hace otra antes de tocar nada)
+  list                    lista los iconos actuales
+  set <MAC> <png>         escribe ya el icono de una MAC
+  del <MAC>               quita el icono de una MAC
+
+  devices [filtro]        dispositivos del CSV con su icono y su pendiente
+  icons                   PNG disponibles en la carpeta icons/
+  assign <disp> <icono>   deja pendiente asignar ese icono
+  unassign <disp>         cancela la asignacion pendiente
+  rename <md5|nombre> <nuevo>  renombra un icono de la biblioteca
+  pending                 muestra las asignaciones pendientes
+  apply [--dry-run]       escribe los iconos pendientes
+
+  webui mount [--menu]    publica la pagina web (--menu anade la pestana)
+  webui unmount           la retira y limpia el menu
+  webui data              regenera iconmanager.json
+  webui status            estado de la pagina y del menu
+
+  service_event <accion>  entrada usada por el gancho de Merlin
+  about | help            informacion y esta ayuda
+
+Variables: IM_ROOT, ICON_DIR, IM_KEEP
+FIN
+}
+
+# --- principal --------------------------------------------------------------
+
+[ $# -ge 1 ] || { cmd_help; exit 1; }
+orden=$1
+shift
+
+case "$orden" in
+    install)       cmd_install "$@" ;;
+    uninstall)     cmd_uninstall "$@" ;;
+    start)         cmd_start "$@" ;;
+    stop)          cmd_stop "$@" ;;
+    restart)       cmd_restart "$@" ;;
+    status)        cmd_status "$@" ;;
+    verify)        comprobar_instalado; iconctl verify ;;
+    backup)        cmd_backup "$@" ;;
+    restore)       cmd_restore "$@" ;;
+    list)          comprobar_instalado; iconctl list ;;
+    set)           comprobar_instalado; iconctl set "$@" ;;
+    del)           comprobar_instalado; iconctl del "$@" ;;
+    devices)       cmd_devices "$@" ;;
+    icons)         cmd_icons "$@" ;;
+    assign)        cmd_assign "$@" ;;
+    unassign)      cmd_unassign "$@" ;;
+    use)           cmd_use "$@" ;;
+    clear)         cmd_clear "$@" ;;
+    adopt)         cmd_adopt "$@" ;;
+    rename)        cmd_rename "$@" ;;
+    forget)        cmd_forget "$@" ;;
+    libraryadd)    cmd_library_add "$@" ;;
+    libraryimport) cmd_library_import ;;
+    pending)       cmd_pending "$@" ;;
+    apply)         cmd_apply "$@" ;;
+    webui)         cmd_webui "$@" ;;
+    service_event) cmd_service_event "$@" ;;
+    about)         cmd_about ;;
+    help|-h|--help) cmd_help ;;
+    *)             err "orden desconocida: $orden"; cmd_help; exit 1 ;;
+esac

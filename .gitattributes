@@ -1,0 +1,2 @@
+# Los scripts y la WebUI tienen que viajar con LF, vengan de donde vengan.
+* text=auto eol=lf

@@ -1,0 +1,10 @@
+# Basura del sistema
+Thumbs.db
+.DS_Store
+desktop.ini
+
+# Lo crea el propio addon al instalarse en el router
+backups/
+version
+assignments.json
+.running
