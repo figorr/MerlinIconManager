@@ -225,13 +225,10 @@ function initial() {
       <span id="im-copias-modo"></span></p>
 
       <div class="im-copias-destino">
-        <select id="im-copias-montajes" title="Carpetas montadas ahora mismo">
-          <option value="">Elegir otra carpeta...</option>
+        <label class="im-pista" for="im-copias-montajes">Carpeta de destino:</label>
+        <select id="im-copias-montajes" title="Elegir donde guardar las copias">
+          <option value="">Cargando...</option>
         </select>
-        <input type="text" id="im-copias-ruta" readonly="readonly" autocomplete="off" spellcheck="false" />
-        <button type="button" class="im-boton" id="im-copias-guardar">Guardar</button>
-        <button type="button" class="im-boton" id="im-copias-auto"
-          title="Volver a la carpeta por defecto (USB si hay montado; si no, la carpeta interna)">&#8634; Ruta por defecto</button>
       </div>
       <p class="im-pista">Solo se puede usar una carpeta de un USB o recurso de red montado ahora
       mismo; si se desmonta, las copias vuelven a la carpeta interna hasta que vuelva. Al crear una

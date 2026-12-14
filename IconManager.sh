@@ -32,7 +32,7 @@
 # -----------------------------------------------------------------------------
 set -u
 
-IM_VERSION='0.7.0'
+IM_VERSION='0.8.0'
 IM_ROOT=${IM_ROOT:-/jffs}
 ICON_DIR=${ICON_DIR:-$IM_ROOT/usericon}
 IM_KEEP=${IM_KEEP:-1}
@@ -468,6 +468,32 @@ cmd_backupdir() {
     esac
 }
 
+# Borra una copia concreta de la carpeta indicada (hex) sin tocar los iconos.
+cmd_backup_delete_web() {
+    [ $# -eq 2 ] || morir "uso interno: deletebackup <hexdir> <archivo>"
+    hexdir=$1
+    nombre=$2
+    case "$nombre" in
+        usericon_*.tar.gz) : ;;
+        *) morir "nombre de copia no valido" ;;
+    esac
+    case "$nombre" in
+        */*|*..*) morir "nombre de copia no valido" ;;
+    esac
+
+    dir=$(hex_a_texto "$hexdir") || dir=''
+    case "$dir" in
+        ''|*'
+'*) morir "carpeta de copia no valida" ;;
+    esac
+    copias_utilizables "$dir" || morir "la carpeta de copia no esta disponible: $dir"
+
+    archivo="$dir/$nombre"
+    [ -f "$archivo" ] || morir "no existe la copia: $nombre"
+    rm -f "$archivo" || morir "no se pudo borrar la copia: $nombre"
+    log "copia eliminada: $nombre"
+}
+
 cmd_restore() {
     comprobar_instalado
     [ $# -ge 1 ] || morir "uso: IconManager.sh restore <archivo.tar.gz>"
@@ -696,6 +722,19 @@ cmd_service_event() {
                     else
                         cmd_restore_web "$hexdir" "$nombre"
                     fi
+                    ;;
+                deletebackup_*)
+                    argumentos=${resto#deletebackup_}
+                    hexdir=${argumentos%%_*}
+                    nombre=${argumentos#*_}
+                    if [ -z "$nombre" ] || [ "$nombre" = "$argumentos" ] || [ -z "$hexdir" ]; then
+                        morir "copia no valida: $caso"
+                    else
+                        cmd_backup_delete_web "$hexdir" "$nombre"
+                    fi
+                    ;;
+                refresh|webuidata)
+                    : # sin accion: al final del evento se regenera el JSON
                     ;;
                 backupdirhex_*)
                     hex=${resto#backupdirhex_}

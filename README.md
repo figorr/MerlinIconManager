@@ -117,23 +117,25 @@ names; the internal name still exists and comes from the uploaded file.
 Run it with no arguments for the full help.
 
 **Copias de seguridad** (inside **Editar biblioteca**) → shows the current
-backup folder, a selector with the folders allowed as destination (USB drives
-and network shares mounted right now, plus the internal JFFS folder), a
-read-only field with the destination path, and a table with every backup found
-in the active folder, the internal folder and the `IconManager` folder of each
-mounted drive, including the folder each copy lives in. **Guardar** pins the
-chosen folder, **↺ Ruta por defecto** clears the preference and returns to
-automatic detection, **Hacer copia ahora**, **Descargar copia al PC** and
-**Actualizar lista** sit in the footer next to **Cerrar**. **Restaurar** puts
-back the selected copy from its own folder after asking for confirmation (it
-saves the current state first), even if the active destination is another one.
-To restore a backup that you keep on your PC, copy the `.tar.gz` into the folder
-shown at the top of that window (for example through the router's USB network
-share) and press **Actualizar lista**. The WebUI API has no channel for
-uploading arbitrary files from the browser, so the file has to be in that
-folder; unlike the YazDHCP CSV import (which parses small CSVs in the browser
-and sends them through `amng_custom`, limited to 8 KB), a backup does not fit
-that channel.
+backup folder and a destination drop-down with the internal JFFS folder and the
+USB drives or network shares mounted right now. Picking an option saves it
+immediately (there is no separate Save button); until you pick one, automatic
+detection applies (USB if mounted, otherwise the internal folder). Below is a
+table with every backup found in the active folder, the internal folder and the
+`IconManager` folder of each mounted drive, including the folder each copy lives
+in and its size. **Restaurar** puts back the selected copy from its own folder
+after asking for confirmation (it saves the current state first), even if the
+active destination is another one. **Eliminar** deletes that backup file only
+(icons are untouched). **Hacer copia ahora**, **Descargar copia al PC** and
+**Actualizar lista** sit in the footer next to **Cerrar**; Actualizar lista asks
+the router to rescan the folders, so a file copied into one of them from the PC
+appears there. To restore a backup that you keep on your PC, copy the `.tar.gz`
+into the folder shown at the top of that window (for example through the
+router's USB network share) and press **Actualizar lista**. The WebUI API has no
+channel for uploading arbitrary files from the browser, so the file has to be in
+that folder; unlike the YazDHCP CSV import (which parses small CSVs in the
+browser and sends them through `amng_custom`, limited to 8 KB), a backup does
+not fit that channel.
 
 Backups keep **one copy** by default (the previous one is replaced). If a USB
 drive is mounted, the copy goes to `<usb>/IconManager/` (the one with an

@@ -439,38 +439,22 @@
 }
 
 .im-copias-destino select {
-    padding: 4px 6px;
-    background: #16202a;
-    border: 1px solid #3d4d5c;
-    color: #e8e8e8;
-    border-radius: 3px;
-    max-width: 220px;
-}
-
-.im-copias-destino input[type="text"] {
     flex: 1;
-    min-width: 240px;
+    max-width: 420px;
     padding: 4px 6px;
     background: #16202a;
     border: 1px solid #3d4d5c;
     color: #e8e8e8;
     border-radius: 3px;
-    font-family: Consolas, monospace;
-    font-size: 11px;
 }
 
-.im-copias-destino input[readonly] {
-    background: #141d26;
-    color: #b7c4cf;
-    cursor: default;
-}
-
-.im-copias-col-dir { width: 220px; }
+.im-copias-col-dir { width: 210px; }
 .im-copias-col-size { width: 76px; }
-.im-copias-col-accion { width: 96px; }
+.im-copias-col-accion { width: 152px; }
 
-.im-copias-restaurar {
-    padding: 2px 10px;
+.im-copias-restaurar,
+.im-copias-eliminar {
+    padding: 2px 8px;
     font-size: 11px;
 }
 
