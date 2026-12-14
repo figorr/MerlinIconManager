@@ -36,6 +36,9 @@ The WebUI and the code comments are in Spanish.
   through the stock WebUI, one click copies them into the library. Only images
   that are not in the library yet are added, so pressing it again does not
   duplicate anything.
+- **Backups from the WebUI.** Under **Editar biblioteca → Copias de seguridad**
+  you can make a backup now, download it to your PC, and restore any backup
+  stored in the backup folder.
 
 ## Requirements
 
@@ -107,6 +110,16 @@ names; the internal name still exists and comes from the uploaded file.
 ```
 
 Run it with no arguments for the full help.
+
+**Copias de seguridad** (inside **Editar biblioteca**) → shows the current
+backup folder and the backups it contains. **Hacer copia ahora** saves one
+immediately, **Descargar copia al PC** makes a fresh backup and downloads the
+`.tar.gz` to your computer, and **Restaurar** puts back the selected copy after
+asking for confirmation (it saves the current state first). To restore a backup
+that you keep on your PC, copy the `.tar.gz` into the folder shown at the top of
+that window (for example through the router's USB network share) and press
+**Actualizar lista**. The WebUI API has no channel for uploading arbitrary files
+from the browser, so the file has to be in that folder.
 
 Backups keep **one copy** by default (the previous one is replaced). If a USB
 drive is mounted, the copy goes to `<usb>/IconManager/` (the one with an

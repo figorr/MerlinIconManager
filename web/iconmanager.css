@@ -368,7 +368,8 @@
 .im-modal-oculto { display: none !important; }
 
 #im-modal,
-#im-biblioteca-modal {
+#im-biblioteca-modal,
+#im-copias-modal {
     position: fixed;
     top: 0;
     right: 0;
@@ -423,6 +424,18 @@
     flex-wrap: wrap;
     gap: 8px;
     min-width: 0;
+}
+
+.im-copias-lista {
+    margin-top: 8px;
+}
+
+.im-copias-col-size { width: 90px; }
+.im-copias-col-accion { width: 100px; }
+
+.im-copias-restaurar {
+    padding: 2px 10px;
+    font-size: 11px;
 }
 
 .im-elegida {

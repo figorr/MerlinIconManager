@@ -47,6 +47,12 @@
     var bibImg = document.getElementById('im-bib-img');
     var bibDescargaInfo = document.getElementById('im-bib-descarga-info');
 
+    var copiasModal = document.getElementById('im-copias-modal');
+    var copiasDir = document.getElementById('im-copias-dir');
+    var copiasLista = document.getElementById('im-copias-lista');
+    var copiasInfo = document.getElementById('im-copias-info');
+    var copiasPendiente = '';
+
     // --- utilidades ---------------------------------------------------------
 
     function avisar(texto) {
@@ -73,6 +79,37 @@
             .replace(/^-+|-+$/g, '');
     }
 
+    function tamanoBonito(bytes) {
+        var n = Number(bytes) || 0;
+        if (n >= 1048576) {
+            return (n / 1048576).toFixed(1) + ' MB';
+        }
+        if (n >= 1024) {
+            return (n / 1024).toFixed(1) + ' KB';
+        }
+        return n + ' B';
+    }
+
+    function nombreCopia(nombre) {
+        var m = /^usericon_(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})(?:_(\d+))?\.tar\.gz$/.exec(nombre);
+        if (!m) {
+            return nombre;
+        }
+        return m[1] + '-' + m[2] + '-' + m[3] + ' ' + m[4] + ':' + m[5] + ':' + m[6] +
+            (m[7] ? ' (' + m[7] + ')' : '');
+    }
+
+    function descargarArchivo(url, nombre) {
+        var enlace = document.createElement('a');
+        enlace.href = url;
+        if (nombre) {
+            enlace.download = nombre;
+        }
+        document.body.appendChild(enlace);
+        enlace.click();
+        document.body.removeChild(enlace);
+    }
+
     function enviar(accion, mensaje) {
         document.form.action_script.value = accion;
         if (typeof showLoading === 'function') {
@@ -91,6 +128,7 @@
         if (window.IM_DATOS) {
             datos = window.IM_DATOS;
             pintar();
+            atenderCopias();
             return;
         }
 
@@ -104,6 +142,7 @@
             .then(function (json) {
                 datos = json;
                 pintar();
+                atenderCopias();
             })
             .catch(function (error) {
                 avisar('No se pudo leer los datos (' + error.message +
@@ -398,6 +437,104 @@
         }, bibInfo);
     }
 
+    // --- copias de seguridad -------------------------------------------------
+
+    function abrirCopias() {
+        bibModal.className = 'im-modal-oculto';
+        copiasInfo.textContent = '';
+        copiasPendiente = '';
+        pintarCopias();
+        copiasModal.className = '';
+    }
+
+    function pintarCopias() {
+        var info = (datos && datos.backup) || null;
+        if (!info) {
+            copiasDir.textContent = '(sin datos)';
+            copiasLista.innerHTML = '';
+            return;
+        }
+
+        copiasDir.textContent = info.dir || '';
+
+        var lista = info.files || [];
+        if (!lista.length) {
+            copiasLista.innerHTML = '<p class="im-vacia">No hay copias guardadas.</p>';
+            return;
+        }
+
+        var html = ['<table class="im-bib-tabla">' +
+            '<colgroup><col /><col class="im-copias-col-size" /><col class="im-copias-col-accion" /></colgroup>' +
+            '<thead><tr><th>Copia</th><th>Tamano</th><th></th></tr></thead><tbody>'];
+        for (var i = lista.length - 1; i >= 0; i--) {
+            var f = lista[i];
+            html.push('<tr>' +
+                '<td class="im-bib-host" title="' + esc(f.name) + '">' + esc(nombreCopia(f.name)) + '</td>' +
+                '<td class="im-bib-ip">' + esc(tamanoBonito(f.size)) + '</td>' +
+                '<td><button type="button" class="im-boton im-copias-restaurar" data-name="' +
+                esc(f.name) + '">Restaurar</button></td>' +
+                '</tr>');
+        }
+        html.push('</tbody></table>');
+        copiasLista.innerHTML = html.join('');
+    }
+
+    function crearCopia() {
+        copiasPendiente = 'crear';
+        copiasInfo.textContent = 'Creando la copia...';
+        enviar('start_IconManager_backup', 'Creando copia de seguridad');
+    }
+
+    function descargarCopiaPC() {
+        copiasPendiente = 'descargar';
+        copiasInfo.textContent = 'Preparando la copia...';
+        enviar('start_IconManager_backupdownload', 'Preparando la copia para el PC');
+    }
+
+    function refrescarCopias() {
+        copiasPendiente = 'refrescar';
+        cargar();
+    }
+
+    function restaurarCopia(nombre) {
+        if (!nombre) {
+            return;
+        }
+        var texto = 'Restaurar esta copia?\n\n' + nombreCopia(nombre) + '\n\n' +
+            'Se sustituiran los iconos actuales y la biblioteca. Antes se guarda una copia del estado actual.';
+        if (!window.confirm(texto)) {
+            return;
+        }
+        cerrarModales();
+        enviar('start_IconManager_restoreweb_' + nombre, 'Restaurando la copia de seguridad');
+    }
+
+    function atenderCopias() {
+        if (copiasModal.className.indexOf('im-modal-oculto') < 0) {
+            pintarCopias();
+        }
+        if (!copiasPendiente) {
+            return;
+        }
+
+        var que = copiasPendiente;
+        copiasPendiente = '';
+        var info = (datos && datos.backup) || {};
+
+        if (que === 'crear') {
+            copiasInfo.textContent = 'Copia creada en: ' + (info.dir || '?');
+        } else if (que === 'refrescar') {
+            copiasInfo.textContent = 'Lista actualizada.';
+        } else if (que === 'descargar') {
+            if (info.download && info.download.url) {
+                descargarArchivo(info.download.url, info.download.name);
+                copiasInfo.textContent = 'Descarga iniciada: ' + (info.download.name || 'copia');
+            } else {
+                copiasInfo.textContent = 'No se pudo preparar la descarga.';
+            }
+        }
+    }
+
     // --- anadir desde el PC -------------------------------------------------
 
     function leerImagen(archivo, alTerminar, destinoInfo) {
@@ -505,6 +642,7 @@
     function cerrarModales() {
         modal.className = 'im-modal-oculto';
         bibModal.className = 'im-modal-oculto';
+        copiasModal.className = 'im-modal-oculto';
         dispositivo = null;
         seleccion = '';
         modo = '';
@@ -564,6 +702,25 @@
 
     document.getElementById('im-biblioteca').addEventListener('click', abrirBiblioteca);
     document.getElementById('im-bib-cerrar').addEventListener('click', cerrarModales);
+    document.getElementById('im-bib-copias').addEventListener('click', abrirCopias);
+    document.getElementById('im-copias-cerrar').addEventListener('click', cerrarModales);
+    document.getElementById('im-copias-crear').addEventListener('click', crearCopia);
+    document.getElementById('im-copias-pc').addEventListener('click', descargarCopiaPC);
+    document.getElementById('im-copias-refrescar').addEventListener('click', refrescarCopias);
+    copiasLista.addEventListener('click', function (evento) {
+        var boton = evento.target;
+        while (boton && !(boton.className && boton.className.indexOf('im-copias-restaurar') >= 0)) {
+            boton = boton.parentNode;
+        }
+        if (boton) {
+            restaurarCopia(boton.getAttribute('data-name'));
+        }
+    });
+    copiasModal.addEventListener('click', function (evento) {
+        if (evento.target === copiasModal) {
+            cerrarModales();
+        }
+    });
     document.getElementById('im-bib-eliminar').addEventListener('click', eliminarBiblioteca);
     document.getElementById('im-bib-sustituir').addEventListener('click', sustituirBiblioteca);
     bibSustituirArchivo.addEventListener('change', alElegirSustituto);

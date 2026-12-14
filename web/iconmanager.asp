@@ -206,10 +206,39 @@ function initial() {
       <div class="im-bib-pie-nuevo">
         <button type="button" class="im-boton" id="im-bib-anadir">Anadir icono a la biblioteca...</button>
         <button type="button" class="im-boton" id="im-bib-importar">Importar los iconos en uso</button>
+        <button type="button" class="im-boton" id="im-bib-copias">Copias de seguridad...</button>
         <input type="file" id="im-bib-archivo" accept="image/png,image/jpeg" class="im-oculto" />
         <span class="im-pista" id="im-bib-anadir-info"></span>
       </div>
       <button type="button" class="im-boton" id="im-bib-cerrar">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Copias de seguridad -->
+<div id="im-copias-modal" class="im-modal-oculto">
+  <div class="im-modal-caja">
+    <div class="im-modal-titulo">Copias de seguridad</div>
+
+    <div class="im-modal-cuerpo">
+      <p class="im-pista">Carpeta de copias: <span class="im-codigo" id="im-copias-dir"></span></p>
+      <p class="im-pista">Al crear una copia se sustituye la anterior. Para restaurar una copia
+      guardada en el PC, copia el .tar.gz en esa carpeta (por ejemplo desde la unidad de red del
+      USB) y pulsa Actualizar lista.</p>
+
+      <div class="im-acciones">
+        <button type="button" class="im-boton im-principal" id="im-copias-crear">Hacer copia ahora</button>
+        <button type="button" class="im-boton" id="im-copias-pc">Descargar copia al PC</button>
+        <button type="button" class="im-boton" id="im-copias-refrescar">Actualizar lista</button>
+      </div>
+      <span class="im-pista" id="im-copias-info"></span>
+
+      <div class="im-bib-equipos im-copias-lista" id="im-copias-lista"></div>
+    </div>
+
+    <div class="im-modal-pie">
+      <span></span>
+      <button type="button" class="im-boton" id="im-copias-cerrar">Cerrar</button>
     </div>
   </div>
 </div>

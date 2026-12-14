@@ -32,7 +32,7 @@
 # -----------------------------------------------------------------------------
 set -u
 
-IM_VERSION='0.4.0'
+IM_VERSION='0.5.0'
 IM_ROOT=${IM_ROOT:-/jffs}
 ICON_DIR=${ICON_DIR:-$IM_ROOT/usericon}
 IM_KEEP=${IM_KEEP:-1}
@@ -156,13 +156,10 @@ gancho_quitar() {
 
 # --- copias de seguridad ----------------------------------------------------
 
-rotar_copias() {
-    dir=$1
-    conservar=$2
-    [ "$conservar" -ge 1 ] 2>/dev/null || conservar=1
-
-    # Orden real: fecha/hora y luego sufijo numerico (_2, _3, ..., _10).
-    lista=$(ls -1 "$dir"/usericon_*.tar.gz 2>/dev/null | awk '
+# Lista las copias de una carpeta de la mas antigua a la mas reciente,
+# ordenando por fecha/hora y luego por sufijo numerico (_2, _3, ..., _10).
+listar_copias() {
+    ls -1 "$1"/usericon_*.tar.gz 2>/dev/null | awk '
         {
             nombre = $0
             sub(/^.*\//, "", nombre)
@@ -172,7 +169,15 @@ rotar_copias() {
             ts = (n >= 2 ? p[1] "_" p[2] : nombre)
             suf = (n >= 3 ? p[3] + 0 : 0)
             printf "%s %015d %s\n", ts, suf, $0
-        }' | sort | cut -d' ' -f3-)
+        }' | sort | cut -d' ' -f3-
+}
+
+rotar_copias() {
+    dir=$1
+    conservar=$2
+    [ "$conservar" -ge 1 ] 2>/dev/null || conservar=1
+
+    lista=$(listar_copias "$dir")
     [ -n "$lista" ] || return 0
 
     total=$(printf '%s\n' "$lista" | wc -l | tr -d ' ')
@@ -346,6 +351,38 @@ cmd_backup() {
 
     rotar_copias "$destino" "$IM_KEEP"
     echo "$archivo"
+}
+
+# Copia una copia de seguridad a la carpeta web para descargarla al PC como
+# usericon_<fecha>.tar.gz (el nombre real viaja en iconmanager-copia.name).
+cmd_backup_download() {
+    archivo=$(cmd_backup) || morir "no se pudo crear la copia"
+
+    mkdir -p "$WEB_ASSETS" || morir "no se puede crear $WEB_ASSETS"
+    tmp="$WEB_ASSETS/.iconmanager-copia.$$"
+    cp -f "$archivo" "$tmp" || { rm -f "$tmp"; morir "no se pudo preparar la descarga"; }
+    mv -f "$tmp" "$WEB_ASSETS/iconmanager-copia.tar.gz" || \
+        { rm -f "$tmp"; morir "no se pudo preparar la descarga"; }
+    printf '%s\n' "$(basename "$archivo")" > "$WEB_ASSETS/iconmanager-copia.name"
+    log "copia lista para descargar: $(basename "$archivo")"
+}
+
+# Restaura una copia que este en la carpeta de copias activa (USB o backups/).
+cmd_restore_web() {
+    [ $# -eq 1 ] || morir "uso interno: restoreweb <archivo>"
+    nombre=$1
+    case "$nombre" in
+        usericon_*.tar.gz) : ;;
+        *) morir "nombre de copia no valido" ;;
+    esac
+    case "$nombre" in
+        */*|*..*) morir "nombre de copia no valido" ;;
+    esac
+
+    dir=$(dir_copias)
+    archivo="$dir/$nombre"
+    [ -f "$archivo" ] || morir "no existe la copia: $nombre"
+    cmd_restore "$archivo"
 }
 
 # Muestra o fija la carpeta de copias. 'auto' vuelve a elegir el USB o backups/.
@@ -598,6 +635,12 @@ cmd_service_event() {
                     ;;
                 backup)
                     cmd_backup >/dev/null
+                    ;;
+                backupdownload)
+                    cmd_backup_download
+                    ;;
+                restoreweb_*)
+                    cmd_restore_web "${resto#restoreweb_}"
                     ;;
                 assign_*)
                     argumentos=${resto#assign_}
@@ -1546,7 +1589,40 @@ cmd_webui_data() {
         done
 
         rm -f "$vistos"
-        printf ']}\n'
+        printf '],'
+
+        # Copias de seguridad: carpeta activa, ficheros y descarga preparada.
+        printf '"backup":{'
+        bdir=$(dir_copias 2>/dev/null)
+        bdir_json=$(printf '%s' "$bdir" | tr -d '"\\')
+        printf '"dir":"%s","keep":%s,"files":[' "$bdir_json" "$IM_KEEP"
+        b_lista=$(listar_copias "$bdir")
+        if [ -n "$b_lista" ]; then
+            printf '%s\n' "$b_lista" | {
+                bpri=1
+                while IFS= read -r bf; do
+                    [ -f "$bf" ] || continue
+                    bn=$(basename "$bf" | tr -d '"\\')
+                    bs=$(wc -c < "$bf" 2>/dev/null | tr -d ' ')
+                    [ -n "$bs" ] || bs=0
+                    [ $bpri -eq 1 ] || printf ','
+                    printf '{"name":"%s","size":%s}' "$bn" "$bs"
+                    bpri=0
+                done
+            }
+        fi
+        printf '],"download":'
+        if [ -f "$WEB_ASSETS/iconmanager-copia.tar.gz" ] && \
+           [ -f "$WEB_ASSETS/iconmanager-copia.name" ]; then
+            dn=$(head -n 1 "$WEB_ASSETS/iconmanager-copia.name" 2>/dev/null | tr -d '\r"\\')
+            ds=$(wc -c < "$WEB_ASSETS/iconmanager-copia.tar.gz" 2>/dev/null | tr -d ' ')
+            [ -n "$ds" ] || ds=0
+            printf '{"url":"/user/iconmanager/iconmanager-copia.tar.gz","name":"%s","size":%s}' \
+                "$dn" "$ds"
+        else
+            printf 'null'
+        fi
+        printf '}}\n'
     } > "$tmp"
 
     if ! json_valid "$tmp"; then
