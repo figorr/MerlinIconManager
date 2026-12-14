@@ -4,9 +4,10 @@ Custom client icons for the router's **Network Map**: pick a brand icon per
 device, keep your own visual icon library, and change them from the WebUI
 without touching DHCP or nvram.
 
-It adds its own tab next to the stock pages and uses the same mechanism the
-firmware already uses for user icons, so the router keeps working exactly as
-before if you remove it.
+It adds its own tab next to the stock pages (**Addons** if that section already
+exists; otherwise next to **DHCP Server** in the **LAN** section) and uses the
+same mechanism the firmware already uses for user icons, so the router keeps
+working exactly as before if you remove it.
 
 > **Prefer not to touch the router?** [AsusIconManager](https://github.com/figorr/AsusIconManager)
 > is a Windows app that does the same thing from your PC, with nothing installed

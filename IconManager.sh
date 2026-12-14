@@ -32,7 +32,7 @@
 # -----------------------------------------------------------------------------
 set -u
 
-IM_VERSION='0.8.0'
+IM_VERSION='0.9.0'
 IM_ROOT=${IM_ROOT:-/jffs}
 ICON_DIR=${ICON_DIR:-$IM_ROOT/usericon}
 IM_KEEP=${IM_KEEP:-1}
@@ -1514,10 +1514,12 @@ insertar_pestana() {
             { print }
         ' "$archivo" > "$tmp" || { rm -f "$tmp"; return 1; }
     else
-        # Si no, se usa un ancla conocida del firmware 3004. Nunca se inventa
-        # una seccion: un menuTree roto dejaria el router sin menu.
+        # Si no, se usa el ancla del firmware 3004: la pestana del servidor
+        # DHCP dentro de LAN (donde vive YazDHCP), con Tools_OtherSettings de
+        # reserva. Nunca se inventa una seccion: un menuTree roto dejaria el
+        # router sin menu.
         awk -v linea="$linea" '
-            !hecho && /Advanced_WAdvanced_Content\.asp/ { print; print linea; hecho = 1; next }
+            !hecho && /url: "Advanced_DHCP_Content\.asp"/ { print; print linea; hecho = 1; next }
             { print }
         ' "$archivo" > "$tmp" || { rm -f "$tmp"; return 1; }
 
@@ -1525,7 +1527,7 @@ insertar_pestana() {
             rm -f "$tmp"
             tmp="$archivo.tmp2.$$"
             awk -v linea="$linea" '
-                !hecho && /Tools_OtherSettings\.asp/ { print; print linea; hecho = 1; next }
+                !hecho && /url: "Tools_OtherSettings\.asp"/ { print; print linea; hecho = 1; next }
                 { print }
             ' "$archivo" > "$tmp" || { rm -f "$tmp"; return 1; }
         fi
