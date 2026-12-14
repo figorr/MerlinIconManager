@@ -272,9 +272,9 @@
 }
 
 .im-bib-equipo {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: baseline;
-    justify-content: space-between;
     gap: 10px;
     padding: 4px 8px;
     border-bottom: 1px solid #26343f;
@@ -287,12 +287,20 @@
 
 .im-bib-equipo-host {
     color: #e8e8e8;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
+.im-bib-equipo-ip,
 .im-bib-equipo-mac {
     color: #8fa2b2;
     font-family: Consolas, monospace;
     white-space: nowrap;
+}
+
+.im-bib-equipo-mac {
+    color: #6f8294;
 }
 
 .im-vacia {

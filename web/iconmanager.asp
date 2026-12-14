@@ -169,8 +169,8 @@ function initial() {
     <div class="im-modal-titulo">Biblioteca de iconos</div>
 
     <div class="im-modal-cuerpo">
-      <p class="im-pista">Pulsa un icono para ver que equipos lo usan o eliminarlo
-      de la biblioteca. Vuelve a pulsarlo para quitar la seleccion.</p>
+      <p class="im-pista">Pulsa un icono para ver que equipos lo usan, sustituir la imagen
+      o eliminarlo de la biblioteca. Vuelve a pulsarlo para quitar la seleccion.</p>
       <div id="im-bib-galeria"></div>
 
       <div id="im-bib-acciones" class="im-bib-acciones im-oculto">
@@ -180,7 +180,9 @@ function initial() {
             <p class="im-editor-titulo" id="im-bib-uso"></p>
             <div class="im-bib-equipos" id="im-bib-equipos"></div>
             <div class="im-acciones">
+              <button type="button" class="im-boton" id="im-bib-sustituir">Sustituir icono...</button>
               <button type="button" class="im-boton" id="im-bib-eliminar">Eliminar de la biblioteca</button>
+              <input type="file" id="im-bib-sustituir-archivo" accept="image/png,image/jpeg" class="im-oculto" />
             </div>
             <span class="im-pista" id="im-bib-info"></span>
           </div>

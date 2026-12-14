@@ -29,7 +29,7 @@
 # -----------------------------------------------------------------------------
 set -u
 
-IM_VERSION='0.2.0'
+IM_VERSION='0.3.0'
 IM_ROOT=${IM_ROOT:-/jffs}
 ICON_DIR=${ICON_DIR:-$IM_ROOT/usericon}
 IM_KEEP=${IM_KEEP:-10}
@@ -450,6 +450,9 @@ cmd_service_event() {
                 forget_*)
                     cmd_forget "${resto#forget_}"
                     ;;
+                replace_*)
+                    cmd_replace "${resto#replace_}"
+                    ;;
                 libraryadd_*)
                     cmd_library_add "${resto#libraryadd_}"
                     ;;
@@ -700,10 +703,25 @@ cmd_rename() {
     log "renombrado a '$nuevo'"
 }
 
-# Elimina un icono de la biblioteca. Los equipos conservan su copia.
+# MACs de los equipos cuyo .log tiene exactamente esa imagen.
+# La MAC ficticia de la biblioteca nunca cuenta como equipo.
+equipos_con_md5() {
+    for f in "$ICON_DIR"/*.log; do
+        [ -f "$f" ] || continue
+        mac=$(normalizar_mac "$(basename "$f" .log)")
+        [ "$mac" = "000000000000" ] && continue
+        mac_valida "$mac" || continue
+        [ "$(md5_de "$f")" = "$1" ] && printf '%s\n' "$mac"
+    done
+}
+
+# Elimina un icono de la biblioteca y deja sin icono a los equipos que lo
+# tenian: les quita el .log para que el firmware los muestre sin icono.
 cmd_forget() {
     [ $# -eq 1 ] || morir "uso interno: forget <md5>"
     suma=$1
+
+    equipos=$(equipos_con_md5 "$suma")
 
     borrados=0
     for f in "$ICONS_DIR"/*.log; do
@@ -717,7 +735,18 @@ cmd_forget() {
 
     preparar_indice
     json_del "$ICONS_INDEX" "$suma" 2>/dev/null || true
+
+    quitados=0
+    for mac in $equipos; do
+        if ICON_ROOT="$ICON_DIR" sh "$ADDON_DIR/iconctl.sh" del "$mac" >/dev/null 2>&1; then
+            quitados=$((quitados + 1))
+        else
+            aviso "no se pudo quitar el icono a $mac"
+        fi
+    done
+
     log "icono eliminado de la biblioteca"
+    [ "$quitados" -gt 0 ] && log "$quitados equipo(s) se han quedado sin icono"
 }
 
 # Devuelve el fichero de la biblioteca que ya contiene ese MD5, si existe.
@@ -728,6 +757,71 @@ archivo_con_md5() {
         [ "$(md5_de "$f")" = "$1" ] && { printf '%s\n' "$f"; return 0; }
     done
     return 1
+}
+
+# Sustituye la imagen de un icono de la biblioteca por la que el firmware
+# acaba de dejar en la MAC ficticia, y aplica la nueva a todos los equipos
+# que tenian la anterior. El nombre interno del icono no cambia.
+cmd_replace() {
+    [ $# -eq 1 ] || morir "uso interno: replace <md5>"
+    suma=$1
+
+    origen="$ICON_DIR/000000000000.log"
+    [ -f "$origen" ] || morir "el firmware no ha guardado el icono nuevo"
+
+    viejo=$(archivo_con_md5 "$suma") || morir "no hay ningun icono de la biblioteca con ese MD5"
+    h_nuevo=$(md5_de "$origen")
+    [ -n "$h_nuevo" ] || morir "no se pudo calcular el MD5 del icono nuevo"
+
+    if [ "$h_nuevo" = "$suma" ]; then
+        rm -f "$origen"
+        ICON_ROOT="$ICON_DIR" sh "$ADDON_DIR/iconctl.sh" del 000000000000 >/dev/null 2>&1 || true
+        log "la imagen nueva es la misma: no hay cambios"
+        return 0
+    fi
+
+    equipos=$(equipos_con_md5 "$suma")
+
+    # Para no guardar dos veces la misma imagen: si esa imagen ya esta en la
+    # biblioteca, los equipos pasan a ese icono y el fichero viejo desaparece.
+    otro=$(archivo_con_md5 "$h_nuevo") || otro=''
+    if [ -n "$otro" ]; then
+        destino="$otro"
+        nombre=$(json_get "$ICONS_INDEX" "$suma" 2>/dev/null)
+        [ -n "$nombre" ] || nombre=$(basename "$viejo" .log)
+        rm -f "$viejo"
+        preparar_indice
+        json_del "$ICONS_INDEX" "$suma" 2>/dev/null || true
+        if [ -z "$(json_get "$ICONS_INDEX" "$h_nuevo" 2>/dev/null)" ]; then
+            json_set "$ICONS_INDEX" "$h_nuevo" "$nombre" || aviso "no se pudo guardar el nombre en el indice"
+        fi
+    else
+        destino="$viejo"
+        tmp="$ICONS_DIR/.$(basename "$viejo").$$"
+        cp -f "$origen" "$tmp" || morir "no se pudo preparar la imagen nueva"
+        mv -f "$tmp" "$destino" || { rm -f "$tmp"; morir "no se pudo sustituir la imagen"; }
+
+        nombre=$(json_get "$ICONS_INDEX" "$suma" 2>/dev/null)
+        [ -n "$nombre" ] || nombre=$(basename "$viejo" .log)
+        preparar_indice
+        json_del "$ICONS_INDEX" "$suma" 2>/dev/null || true
+        json_set "$ICONS_INDEX" "$h_nuevo" "$nombre" || aviso "no se pudo guardar el nombre en el indice"
+    fi
+
+    aplicados=0
+    for mac in $equipos; do
+        if ICON_ROOT="$ICON_DIR" sh "$ADDON_DIR/iconctl.sh" set-log "$mac" "$destino" >/dev/null 2>&1; then
+            aplicados=$((aplicados + 1))
+        else
+            aviso "no se pudo aplicar el icono nuevo a $mac"
+        fi
+    done
+
+    rm -f "$origen"
+    ICON_ROOT="$ICON_DIR" sh "$ADDON_DIR/iconctl.sh" del 000000000000 >/dev/null 2>&1 || true
+
+    log "icono sustituido en la biblioteca"
+    [ "$aplicados" -gt 0 ] && log "$aplicados equipo(s) actualizados"
 }
 
 # Nombre libre para una imagen nueva: base, base-2, base-3...

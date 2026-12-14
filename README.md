@@ -24,7 +24,10 @@ The WebUI and the code comments are in Spanish.
 - **A real library.** Icons live in `/jffs/addons/IconManager.d/icons`; each one
   is named after the file you upload, but the WebUI shows only the image.
 - **See who uses each icon.** Select an icon in the library to list the devices
-  that have it, with their name and MAC.
+  that have it, with their name, IP and MAC.
+- **Change or remove it everywhere.** Replace an icon's image once and every
+  device using it gets the new one. Delete it and those devices go back to
+  having no icon, just like the stock behaviour.
 - **Add icons from your PC.** PNG or JPEG from your computer, resized to
   85x85 in the browser before uploading.
 - **No duplicate images.** Every icon is stored once and referenced by the MD5
@@ -84,9 +87,10 @@ There is no `nvram set` anywhere in the code.
 That window does nothing else.
 
 **Editar biblioteca** (above the list) → click an icon to see which devices use
-it, delete it, or add icons that are not tied to any device. The library shows
-images, not names; to change an icon, add the new image, assign it to those
-devices and delete the old one.
+it, replace its image, or delete it. Replace keeps the devices: they switch to
+the new image in one go. Delete removes the icon from the library and from those
+devices, so they show up with no icon again. The library shows images, not
+names; the internal name still exists and comes from the uploaded file.
 
 ## Commands
 
@@ -122,6 +126,12 @@ That removes the hooks, the page and the addon. **Your icons stay** in
   the MD5 to an internal name taken from the uploaded file. The WebUI shows only
   the image and the devices using it; renaming from the command line does not
   move or copy any image.
+- Replacing an icon rewrites that one library file and copies it over the
+  `.log` of every device using it, so the MD5 changes in both places. If the new
+  image already exists in the library, the two icons merge instead of keeping a
+  duplicate file.
+- Deleting an icon removes its library file and the `.log` of the devices that
+  had it, so the firmware falls back to the default icon.
 - Actions go through `action_script=start_IconManager_<action>`, the same route
   every Merlin addon uses.
 - Icons added without a device use the fake MAC `000000000000`; the script

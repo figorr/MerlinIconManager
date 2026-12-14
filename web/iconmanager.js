@@ -41,6 +41,7 @@
     var bibEquipos = document.getElementById('im-bib-equipos');
     var bibInfo = document.getElementById('im-bib-info');
     var bibArchivo = document.getElementById('im-bib-archivo');
+    var bibSustituirArchivo = document.getElementById('im-bib-sustituir-archivo');
     var bibAnadirInfo = document.getElementById('im-bib-anadir-info');
     var bibPreview = document.getElementById('im-bib-preview');
     var bibImg = document.getElementById('im-bib-img');
@@ -311,6 +312,7 @@
         for (var i = 0; i < equipos.length; i++) {
             html.push('<div class="im-bib-equipo">' +
                 '<span class="im-bib-equipo-host">' + esc(equipos[i].host || '(sin nombre)') + '</span>' +
+                '<span class="im-bib-equipo-ip">' + esc(equipos[i].ip || '') + '</span>' +
                 '<span class="im-bib-equipo-mac">' + esc(macBonita(equipos[i].mac)) + '</span>' +
                 '</div>');
         }
@@ -337,13 +339,11 @@
         if (!seleccion) {
             return;
         }
-        var icono = iconoPorId(seleccion);
-        var cuantos = icono ? (icono.count || 0) : 0;
+        var cuantos = equiposDeIcono(seleccion).length;
 
         var texto = 'Eliminar este icono de la biblioteca?';
         if (cuantos > 0) {
-            texto += '\n\n' + cuantos + ' equipo(s) lo usan. Conservaran su copia; ' +
-                'solo desaparece de la biblioteca.';
+            texto += '\n\n' + cuantos + ' equipo(s) lo usan y se quedaran sin icono.';
         }
         if (!window.confirm(texto)) {
             return;
@@ -352,6 +352,40 @@
         var suma = seleccion;
         cerrarModales();
         enviar('start_IconManager_forget_' + suma, 'Eliminando el icono de la biblioteca');
+    }
+
+    function sustituirBiblioteca() {
+        if (!seleccion) {
+            return;
+        }
+        bibSustituirArchivo.value = '';
+        bibSustituirArchivo.click();
+    }
+
+    function alElegirSustituto() {
+        var archivo = bibSustituirArchivo.files && bibSustituirArchivo.files[0];
+        if (!archivo || !seleccion) {
+            return;
+        }
+
+        var suma = seleccion;
+        var cuantos = equiposDeIcono(suma).length;
+
+        leerImagen(archivo, function (datosNuevos) {
+            var texto = 'Sustituir la imagen de este icono?';
+            if (cuantos > 0) {
+                texto += '\n\nSe cambiara tambien el icono de ' + cuantos + ' equipo(s).';
+            }
+            if (!window.confirm(texto)) {
+                return;
+            }
+
+            document.form.custom_usericon.value = MAC_BIBLIOTECA + '>' + datosNuevos;
+            cerrarModales();
+            enviar('start_IconManager_replace_' + suma,
+                cuantos > 0 ? 'Sustituyendo el icono en ' + cuantos + ' equipo(s)'
+                    : 'Sustituyendo el icono');
+        }, bibInfo);
     }
 
     // --- anadir desde el PC -------------------------------------------------
@@ -520,6 +554,8 @@
     document.getElementById('im-biblioteca').addEventListener('click', abrirBiblioteca);
     document.getElementById('im-bib-cerrar').addEventListener('click', cerrarModales);
     document.getElementById('im-bib-eliminar').addEventListener('click', eliminarBiblioteca);
+    document.getElementById('im-bib-sustituir').addEventListener('click', sustituirBiblioteca);
+    bibSustituirArchivo.addEventListener('change', alElegirSustituto);
 
     document.getElementById('im-bib-anadir').addEventListener('click', function () {
         bibArchivo.click();
