@@ -39,10 +39,11 @@ The WebUI and the code comments are in Spanish.
 - **Backups from the WebUI.** Under **Editar biblioteca → Copias de seguridad**
   you can make a backup now, download it to your PC, choose where the router
   keeps the copies (internal JFFS folder, a USB drive, or a network share that
-  is already mounted), and restore any backup stored in the active folder.
-  Downloading to the PC is independent of the router mounts: it saves the
-  `.tar.gz` in the browser's downloads folder. A NAS that is not mounted on the
-  router will not appear in the destination list.
+  is already mounted), and restore any backup in the list. Each row shows the
+  folder it lives in and restores from there even if the active destination has
+  changed since. Downloading to the PC is independent of the router mounts: it
+  saves the `.tar.gz` in the browser's downloads folder. A NAS that is not
+  mounted on the router will not appear in the destination list.
 
 ## Requirements
 
@@ -116,18 +117,23 @@ names; the internal name still exists and comes from the uploaded file.
 Run it with no arguments for the full help.
 
 **Copias de seguridad** (inside **Editar biblioteca**) → shows the current
-backup folder, a selector with the folders mounted on the router (USB drives and
-network shares that are mounted right now, plus the internal JFFS folder), a
-path field prefilled with the active folder, and the backups it contains.
-**Guardar** pins the chosen folder, **Automatica** returns to automatic
-detection, **Hacer copia ahora** saves one immediately, **Descargar copia al PC**
-makes a fresh backup and downloads the `.tar.gz` to your computer, and
-**Restaurar** puts back the selected copy after asking for confirmation (it
-saves the current state first). To restore a backup
-that you keep on your PC, copy the `.tar.gz` into the folder shown at the top of
-that window (for example through the router's USB network share) and press
-**Actualizar lista**. The WebUI API has no channel for uploading arbitrary files
-from the browser, so the file has to be in that folder.
+backup folder, a selector with the folders allowed as destination (USB drives
+and network shares mounted right now, plus the internal JFFS folder), a
+read-only field with the destination path, and a table with every backup found
+in the active folder, the internal folder and the `IconManager` folder of each
+mounted drive, including the folder each copy lives in. **Guardar** pins the
+chosen folder, **↺ Ruta por defecto** clears the preference and returns to
+automatic detection, **Hacer copia ahora**, **Descargar copia al PC** and
+**Actualizar lista** sit in the footer next to **Cerrar**. **Restaurar** puts
+back the selected copy from its own folder after asking for confirmation (it
+saves the current state first), even if the active destination is another one.
+To restore a backup that you keep on your PC, copy the `.tar.gz` into the folder
+shown at the top of that window (for example through the router's USB network
+share) and press **Actualizar lista**. The WebUI API has no channel for
+uploading arbitrary files from the browser, so the file has to be in that
+folder; unlike the YazDHCP CSV import (which parses small CSVs in the browser
+and sends them through `amng_custom`, limited to 8 KB), a backup does not fit
+that channel.
 
 Backups keep **one copy** by default (the previous one is replaced). If a USB
 drive is mounted, the copy goes to `<usb>/IconManager/` (the one with an

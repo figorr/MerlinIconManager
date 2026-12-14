@@ -32,7 +32,7 @@
 # -----------------------------------------------------------------------------
 set -u
 
-IM_VERSION='0.6.0'
+IM_VERSION='0.7.0'
 IM_ROOT=${IM_ROOT:-/jffs}
 ICON_DIR=${ICON_DIR:-$IM_ROOT/usericon}
 IM_KEEP=${IM_KEEP:-1}
@@ -276,6 +276,23 @@ dir_copias() {
     printf '%s\n' "$BACKUP_DIR"
 }
 
+# Rutas que pueden contener copias: la activa, la interna y la carpeta
+# IconManager de cada USB o recurso de red montado ahora mismo.
+lista_dirs_copias() {
+    {
+        dir_copias 2>/dev/null
+        printf '%s\n' "$BACKUP_DIR"
+        montajes_c=$(puntos_usb)
+        if [ -n "$montajes_c" ]; then
+            for m in /tmp/mnt/*; do
+                [ -d "$m" ] || continue
+                printf '%s\n' "$montajes_c" | grep -qxF "$m" || continue
+                printf '%s\n' "$m/IconManager"
+            done
+        fi
+    } | awk 'NF && !visto[$0]++'
+}
+
 # Crea el tar en la carpeta indicada e imprime su ruta. Devuelve 1 si falla.
 hacer_copia() {
     destino=$1
@@ -371,10 +388,11 @@ cmd_backup_download() {
     log "copia lista para descargar: $(basename "$archivo")"
 }
 
-# Restaura una copia que este en la carpeta de copias activa (USB o backups/).
+# Restaura una copia concreta: recibe la carpeta en hexadecimal y el archivo.
 cmd_restore_web() {
-    [ $# -eq 1 ] || morir "uso interno: restoreweb <archivo>"
-    nombre=$1
+    [ $# -eq 2 ] || morir "uso interno: restoreweb <hexdir> <archivo>"
+    hexdir=$1
+    nombre=$2
     case "$nombre" in
         usericon_*.tar.gz) : ;;
         *) morir "nombre de copia no valido" ;;
@@ -383,7 +401,13 @@ cmd_restore_web() {
         */*|*..*) morir "nombre de copia no valido" ;;
     esac
 
-    dir=$(dir_copias)
+    dir=$(hex_a_texto "$hexdir") || dir=''
+    case "$dir" in
+        ''|*'
+'*) morir "carpeta de copia no valida" ;;
+    esac
+    copias_utilizables "$dir" || morir "la carpeta de copia no esta disponible: $dir"
+
     archivo="$dir/$nombre"
     [ -f "$archivo" ] || morir "no existe la copia: $nombre"
     cmd_restore "$archivo"
@@ -664,7 +688,14 @@ cmd_service_event() {
                     cmd_backup_download
                     ;;
                 restoreweb_*)
-                    cmd_restore_web "${resto#restoreweb_}"
+                    argumentos=${resto#restoreweb_}
+                    hexdir=${argumentos%%_*}
+                    nombre=${argumentos#*_}
+                    if [ -z "$nombre" ] || [ "$nombre" = "$argumentos" ] || [ -z "$hexdir" ]; then
+                        morir "copia no valida: $caso"
+                    else
+                        cmd_restore_web "$hexdir" "$nombre"
+                    fi
                     ;;
                 backupdirhex_*)
                     hex=${resto#backupdirhex_}
@@ -1642,21 +1673,26 @@ cmd_webui_data() {
         binterna_json=$(printf '%s' "$BACKUP_DIR" | tr -d '"\\')
         printf '"dir":"%s","internal":"%s","auto":%s,"conf":"%s","keep":%s,"files":[' \
             "$bdir_json" "$binterna_json" "$bauto" "$bconf_json" "$IM_KEEP"
-        b_lista=$(listar_copias "$bdir")
-        if [ -n "$b_lista" ]; then
-            printf '%s\n' "$b_lista" | {
-                bpri=1
-                while IFS= read -r bf; do
-                    [ -f "$bf" ] || continue
-                    bn=$(basename "$bf" | tr -d '"\\')
-                    bs=$(wc -c < "$bf" 2>/dev/null | tr -d ' ')
-                    [ -n "$bs" ] || bs=0
-                    [ $bpri -eq 1 ] || printf ','
-                    printf '{"name":"%s","size":%s}' "$bn" "$bs"
-                    bpri=0
-                done
-            }
-        fi
+        b_dirs_tmp=/tmp/iconmanager_bdirs.$$
+        b_files_tmp=/tmp/iconmanager_bfiles.$$
+        lista_dirs_copias > "$b_dirs_tmp" 2>/dev/null
+        bpri=1
+        while IFS= read -r bd; do
+            [ -n "$bd" ] || continue
+            listar_copias "$bd" > "$b_files_tmp" 2>/dev/null
+            [ -s "$b_files_tmp" ] || continue
+            bd_json=$(printf '%s' "$bd" | tr -d '"\\')
+            while IFS= read -r bf; do
+                [ -f "$bf" ] || continue
+                bn=$(basename "$bf" | tr -d '"\\')
+                bs=$(wc -c < "$bf" 2>/dev/null | tr -d ' ')
+                [ -n "$bs" ] || bs=0
+                [ $bpri -eq 1 ] || printf ','
+                printf '{"name":"%s","size":%s,"dir":"%s"}' "$bn" "$bs" "$bd_json"
+                bpri=0
+            done < "$b_files_tmp"
+        done < "$b_dirs_tmp"
+        rm -f "$b_dirs_tmp" "$b_files_tmp"
         printf '],"download":'
         if [ -f "$WEB_ASSETS/iconmanager-copia.tar.gz" ] && \
            [ -f "$WEB_ASSETS/iconmanager-copia.name" ]; then

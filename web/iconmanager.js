@@ -475,7 +475,7 @@
         var dirActual = String(info.dir || '').replace(/\/+$/, '');
         var dirFija = String(info.conf || '').replace(/\/+$/, '');
         if (info.auto) {
-            copiasModo.textContent = ' (automatica)';
+            copiasModo.textContent = ' (ruta por defecto)';
         } else if (dirFija && dirFija !== dirActual) {
             copiasModo.textContent = ' (la carpeta fija no esta disponible; se usa esta)';
         } else {
@@ -483,7 +483,7 @@
         }
 
         copiasRuta.value = info.dir || '';
-        var opciones = ['<option value="">Elegir carpeta montada...</option>'];
+        var opciones = ['<option value="">Elegir otra carpeta...</option>'];
         var montajes = info.mounts || [];
         for (var j = 0; j < montajes.length; j++) {
             var m = montajes[j];
@@ -509,15 +509,18 @@
         }
 
         var html = ['<table class="im-bib-tabla">' +
-            '<colgroup><col /><col class="im-copias-col-size" /><col class="im-copias-col-accion" /></colgroup>' +
-            '<thead><tr><th>Copia</th><th>Tamano</th><th></th></tr></thead><tbody>'];
+            '<colgroup><col /><col class="im-copias-col-dir" /><col class="im-copias-col-size" />' +
+            '<col class="im-copias-col-accion" /></colgroup>' +
+            '<thead><tr><th>Copia</th><th>Carpeta</th><th>Tamano</th><th></th></tr></thead><tbody>'];
         for (var i = lista.length - 1; i >= 0; i--) {
             var f = lista[i];
+            var dirF = f.dir || info.dir || '';
             html.push('<tr>' +
                 '<td class="im-bib-host" title="' + esc(f.name) + '">' + esc(nombreCopia(f.name)) + '</td>' +
+                '<td class="im-bib-host" title="' + esc(dirF) + '">' + esc(dirF) + '</td>' +
                 '<td class="im-bib-ip">' + esc(tamanoBonito(f.size)) + '</td>' +
                 '<td><button type="button" class="im-boton im-copias-restaurar" data-name="' +
-                esc(f.name) + '">Restaurar</button></td>' +
+                esc(f.name) + '" data-dir="' + esc(aHex(dirF)) + '">Restaurar</button></td>' +
                 '</tr>');
         }
         html.push('</tbody></table>');
@@ -557,12 +560,12 @@
     function volverAutomatica() {
         copiasPendiente = 'auto';
         destinoPendiente = '';
-        copiasInfo.textContent = 'Volviendo a automatico...';
-        enviar('start_IconManager_backupdirhex_' + aHex('auto'), 'Volviendo a la carpeta automatica');
+        copiasInfo.textContent = 'Volviendo a la ruta por defecto...';
+        enviar('start_IconManager_backupdirhex_' + aHex('auto'), 'Volviendo a la ruta por defecto');
     }
 
-    function restaurarCopia(nombre) {
-        if (!nombre) {
+    function restaurarCopia(nombre, hexdir) {
+        if (!nombre || !hexdir) {
             return;
         }
         var texto = 'Restaurar esta copia?\n\n' + nombreCopia(nombre) + '\n\n' +
@@ -571,7 +574,7 @@
             return;
         }
         cerrarModales();
-        enviar('start_IconManager_restoreweb_' + nombre, 'Restaurando la copia de seguridad');
+        enviar('start_IconManager_restoreweb_' + hexdir + '_' + nombre, 'Restaurando la copia de seguridad');
     }
 
     function atenderCopias() {
@@ -606,9 +609,9 @@
             }
         } else if (que === 'auto') {
             if (info.auto) {
-                copiasInfo.textContent = 'Carpeta automatica: ' + (info.dir || '?');
+                copiasInfo.textContent = 'Ruta por defecto: ' + (info.dir || '?');
             } else {
-                copiasInfo.textContent = 'No se pudo volver a automatico.';
+                copiasInfo.textContent = 'No se pudo volver a la ruta por defecto.';
             }
         }
     }
@@ -799,7 +802,7 @@
             boton = boton.parentNode;
         }
         if (boton) {
-            restaurarCopia(boton.getAttribute('data-name'));
+            restaurarCopia(boton.getAttribute('data-name'), boton.getAttribute('data-dir'));
         }
     });
     copiasModal.addEventListener('click', function (evento) {

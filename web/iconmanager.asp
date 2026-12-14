@@ -226,29 +226,29 @@ function initial() {
 
       <div class="im-copias-destino">
         <select id="im-copias-montajes" title="Carpetas montadas ahora mismo">
-          <option value="">Elegir carpeta montada...</option>
+          <option value="">Elegir otra carpeta...</option>
         </select>
-        <input type="text" id="im-copias-ruta" autocomplete="off" spellcheck="false" />
+        <input type="text" id="im-copias-ruta" readonly="readonly" autocomplete="off" spellcheck="false" />
         <button type="button" class="im-boton" id="im-copias-guardar">Guardar</button>
-        <button type="button" class="im-boton" id="im-copias-auto">Automatica</button>
+        <button type="button" class="im-boton" id="im-copias-auto"
+          title="Volver a la carpeta por defecto (USB si hay montado; si no, la carpeta interna)">&#8634; Ruta por defecto</button>
       </div>
       <p class="im-pista">Solo se puede usar una carpeta de un USB o recurso de red montado ahora
       mismo; si se desmonta, las copias vuelven a la carpeta interna hasta que vuelva. Al crear una
       copia se sustituye la anterior. Para restaurar una copia guardada en el PC, copia el .tar.gz
       en la carpeta de copias y pulsa Actualizar lista.</p>
 
-      <div class="im-acciones">
-        <button type="button" class="im-boton im-principal" id="im-copias-crear">Hacer copia ahora</button>
-        <button type="button" class="im-boton" id="im-copias-pc">Descargar copia al PC</button>
-        <button type="button" class="im-boton" id="im-copias-refrescar">Actualizar lista</button>
-      </div>
       <span class="im-pista" id="im-copias-info"></span>
 
       <div class="im-bib-equipos im-copias-lista" id="im-copias-lista"></div>
     </div>
 
     <div class="im-modal-pie">
-      <span></span>
+      <div class="im-bib-pie-nuevo">
+        <button type="button" class="im-boton im-principal" id="im-copias-crear">Hacer copia ahora</button>
+        <button type="button" class="im-boton" id="im-copias-pc">Descargar copia al PC</button>
+        <button type="button" class="im-boton" id="im-copias-refrescar">Actualizar lista</button>
+      </div>
       <button type="button" class="im-boton" id="im-copias-cerrar">Cerrar</button>
     </div>
   </div>

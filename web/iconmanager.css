@@ -459,8 +459,15 @@
     font-size: 11px;
 }
 
-.im-copias-col-size { width: 90px; }
-.im-copias-col-accion { width: 100px; }
+.im-copias-destino input[readonly] {
+    background: #141d26;
+    color: #b7c4cf;
+    cursor: default;
+}
+
+.im-copias-col-dir { width: 220px; }
+.im-copias-col-size { width: 76px; }
+.im-copias-col-accion { width: 96px; }
 
 .im-copias-restaurar {
     padding: 2px 10px;
