@@ -32,7 +32,7 @@
 # -----------------------------------------------------------------------------
 set -u
 
-IM_VERSION='0.9.2'
+IM_VERSION='0.9.3'
 IM_ROOT=${IM_ROOT:-/jffs}
 ICON_DIR=${ICON_DIR:-$IM_ROOT/usericon}
 IM_KEEP=${IM_KEEP:-1}
@@ -1827,12 +1827,15 @@ cmd_webui_mount() {
 
     mkdir -p "$WEB_ASSETS" || morir "no se puede crear $WEB_ASSETS"
 
-    # ?v=version evita que el navegador use un JS/CSS viejo tras actualizar.
-    sed "s|/user/iconmanager/iconmanager.css|/user/iconmanager/iconmanager.css?v=$IM_VERSION|; s|/user/iconmanager/iconmanager.js|/user/iconmanager/iconmanager.js?v=$IM_VERSION|" \
+    rm -f "$WEB_ASSETS"/iconmanager-*.css "$WEB_ASSETS"/iconmanager-*.js
+    # Nombre versionado en vez de ?v= (el httpd del router no sirve bien el CSS con query).
+    sed "s|/user/iconmanager/iconmanager.css|/user/iconmanager/iconmanager-$IM_VERSION.css|; s|/user/iconmanager/iconmanager.js|/user/iconmanager/iconmanager-$IM_VERSION.js|" \
         "$ADDON_DIR/web/iconmanager.asp" > "$WEB_DIR/$pagina" || \
         morir "no se pudo copiar la pagina"
-    cp -f "$ADDON_DIR/web/iconmanager.css" "$WEB_ASSETS/iconmanager.css" || morir "no se pudo copiar el CSS"
-    cp -f "$ADDON_DIR/web/iconmanager.js" "$WEB_ASSETS/iconmanager.js" || morir "no se pudo copiar el JS"
+    cp -f "$ADDON_DIR/web/iconmanager.css" "$WEB_ASSETS/iconmanager-$IM_VERSION.css" || morir "no se pudo copiar el CSS"
+    cp -f "$ADDON_DIR/web/iconmanager.js" "$WEB_ASSETS/iconmanager-$IM_VERSION.js" || morir "no se pudo copiar el JS"
+    cp -f "$ADDON_DIR/web/iconmanager.css" "$WEB_ASSETS/iconmanager.css" 2>/dev/null || true
+    cp -f "$ADDON_DIR/web/iconmanager.js" "$WEB_ASSETS/iconmanager.js" 2>/dev/null || true
     printf 'IconManager\n' > "$WEB_DIR/$(echo "$pagina" | cut -d. -f1).title"
 
     cmd_webui_data
