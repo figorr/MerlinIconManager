@@ -32,7 +32,7 @@
 # -----------------------------------------------------------------------------
 set -u
 
-IM_VERSION='0.9.13'
+IM_VERSION='1.0.0'
 IM_ROOT=${IM_ROOT:-/jffs}
 ICON_DIR=${ICON_DIR:-$IM_ROOT/usericon}
 IM_KEEP=${IM_KEEP:-1}

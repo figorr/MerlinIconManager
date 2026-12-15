@@ -240,9 +240,9 @@ function initial() {
         </select>
       </div>
       <p class="im-pista" data-im="pistaCopias">Solo se puede usar una carpeta de un USB o recurso de red montado ahora
-      mismo; si se desmonta, las copias vuelven a la carpeta interna hasta que vuelva. Al crear una
-      copia se sustituye la anterior. Para restaurar una copia guardada en el PC, copia el .tar.gz
-      en la carpeta de copias y pulsa Actualizar lista.</p>
+      mismo; si se desmonta, las copias vuelven a la carpeta interna hasta que vuelva a estar montado.
+      Al crear una copia se sustituye la anterior. Para restaurar una copia guardada en el PC, copia
+      el .tar.gz en la carpeta de copias y pulsa «Actualizar lista».</p>
 
       <span class="im-pista" id="im-copias-info"></span>
 

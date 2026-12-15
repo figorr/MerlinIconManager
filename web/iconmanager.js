@@ -122,9 +122,9 @@
             elegirDestino: 'Elegir dónde guardar las copias',
             pistaCopias: 'Solo se puede usar una carpeta de un USB o recurso de red ' +
                 'montado ahora mismo; si se desmonta, las copias vuelven a la carpeta ' +
-                'interna hasta que vuelva. Al crear una copia se sustituye la anterior. ' +
-                'Para restaurar una copia guardada en el PC, copia el .tar.gz en la ' +
-                'carpeta de copias y pulsa Actualizar lista.',
+                'interna hasta que vuelva a estar montado. Al crear una copia se ' +
+                'sustituye la anterior. Para restaurar una copia guardada en el PC, ' +
+                'copia el .tar.gz en la carpeta de copias y pulsa «Actualizar lista».',
             hacerCopia: 'Hacer copia ahora',
             descargarPc: 'Descargar copia al PC',
             actualizarLista: 'Actualizar lista',
@@ -272,9 +272,9 @@
             elegirDestino: 'Choose where backups are stored',
             pistaCopias: 'Only a folder on a currently mounted USB drive or network ' +
                 'share can be used; if it is unmounted, backups go back to the internal ' +
-                'folder until it returns. Creating a backup replaces the previous one. ' +
-                'To restore a backup stored on the PC, copy the .tar.gz into the backup ' +
-                'folder and click Refresh list.',
+                'folder until it is mounted again. Creating a backup replaces the ' +
+                'previous one. To restore a backup stored on the PC, copy the .tar.gz ' +
+                'into the backup folder and click “Refresh list”.',
             hacerCopia: 'Back up now',
             descargarPc: 'Download backup to PC',
             actualizarLista: 'Refresh list',
