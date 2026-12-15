@@ -159,7 +159,7 @@ function initial() {
 
     <div class="im-modal-pie">
       <div class="im-bib-pie-nuevo">
-        <button type="button" class="im-boton" id="im-anadir" data-im="anadirDesdePc">Anadir icono desde el PC...</button>
+        <button type="button" class="im-boton" id="im-anadir" data-im="anadirDesdePc">Añadir icono desde el PC...</button>
         <input type="file" id="im-archivo" accept="image/png,image/jpeg" class="im-oculto" />
         <span class="im-pista" id="im-anadir-info"></span>
       </div>
@@ -177,8 +177,8 @@ function initial() {
     <div class="im-modal-titulo" data-im="bibliotecaTitulo">Biblioteca de iconos</div>
 
     <div class="im-modal-cuerpo">
-      <p class="im-pista" data-im="pistaBiblioteca">Pulsa un icono para ver que equipos lo usan, sustituir la imagen
-      o eliminarlo de la biblioteca. Vuelve a pulsarlo para quitar la seleccion.</p>
+      <p class="im-pista" data-im="pistaBiblioteca">Pulsa un icono para ver qué equipos lo usan, sustituir la imagen
+      o eliminarlo de la biblioteca. Vuelve a pulsarlo para quitar la selección.</p>
       <div id="im-bib-galeria"></div>
 
       <div id="im-bib-acciones" class="im-bib-acciones im-oculto">
@@ -212,7 +212,7 @@ function initial() {
 
     <div class="im-modal-pie">
       <div class="im-bib-pie-nuevo">
-        <button type="button" class="im-boton" id="im-bib-anadir" data-im="anadirBiblioteca">Anadir icono a la biblioteca...</button>
+        <button type="button" class="im-boton" id="im-bib-anadir" data-im="anadirBiblioteca">Añadir icono a la biblioteca...</button>
         <button type="button" class="im-boton" id="im-bib-importar" data-im="importar">Importar los iconos en uso</button>
         <button type="button" class="im-boton" id="im-bib-copias" data-im="copias">Copias de seguridad...</button>
         <input type="file" id="im-bib-archivo" accept="image/png,image/jpeg" class="im-oculto" />
@@ -235,7 +235,7 @@ function initial() {
       <div class="im-copias-destino">
         <label class="im-pista" for="im-copias-montajes" data-im="carpetaDestino">Carpeta de destino:</label>
         <select id="im-copias-montajes" data-im-title="elegirDestino"
-          title="Elegir donde guardar las copias">
+          title="Elegir dónde guardar las copias">
           <option value="" data-im="cargando">Cargando...</option>
         </select>
       </div>

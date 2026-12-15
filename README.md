@@ -19,7 +19,9 @@ working exactly as before if you remove it.
 > [Limitations](#limitations).
 
 The WebUI follows the router language: Spanish when the WebUI is set to `ES`,
-English for any other language. The code comments are in Spanish.
+English for any other language. The Spanish text uses accents and opening
+question marks (`¿...?`) and the page is served as UTF-8. The code comments are
+in Spanish.
 
 ## What it does
 

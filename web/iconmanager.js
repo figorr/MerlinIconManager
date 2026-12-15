@@ -100,26 +100,26 @@
                 'aplica a este dispositivo.',
             subirYAplicar: 'Subir y aplicar',
             descargarLog: 'Descargar .log',
-            anadirDesdePc: 'Anadir icono desde el PC...',
+            anadirDesdePc: 'Añadir icono desde el PC...',
             cancelar: 'Cancelar',
             aceptar: 'Aceptar',
             bibliotecaTitulo: 'Biblioteca de iconos',
-            pistaBiblioteca: 'Pulsa un icono para ver que equipos lo usan, sustituir la ' +
+            pistaBiblioteca: 'Pulsa un icono para ver qué equipos lo usan, sustituir la ' +
                 'imagen o eliminarlo de la biblioteca. Vuelve a pulsarlo para quitar la ' +
-                'seleccion.',
+                'selección.',
             sustituir: 'Sustituir icono...',
             eliminarBiblioteca: 'Eliminar de la biblioteca',
             convertidoBiblioteca: 'Convertido a 85x85. Se guarda en la biblioteca para ' +
                 'asignarlo cuando quieras.',
             subirBiblioteca: 'Subir a la biblioteca',
-            anadirBiblioteca: 'Anadir icono a la biblioteca...',
+            anadirBiblioteca: 'Añadir icono a la biblioteca...',
             importar: 'Importar los iconos en uso',
             copias: 'Copias de seguridad...',
             cerrar: 'Cerrar',
             copiasTitulo: 'Copias de seguridad',
             carpetaActual: 'Carpeta de copias actual:',
             carpetaDestino: 'Carpeta de destino:',
-            elegirDestino: 'Elegir donde guardar las copias',
+            elegirDestino: 'Elegir dónde guardar las copias',
             pistaCopias: 'Solo se puede usar una carpeta de un USB o recurso de red ' +
                 'montado ahora mismo; si se desmonta, las copias vuelven a la carpeta ' +
                 'interna hasta que vuelva. Al crear una copia se sustituye la anterior. ' +
@@ -131,39 +131,39 @@
 
             // Mensajes y textos que genera el JS.
             cargandoDatos: 'Cargando datos del router...',
-            errorDatos: 'No se pudo leer los datos ({0}). Ejecuta: IconManager.sh webui data',
+            errorDatos: 'No se pudieron leer los datos ({0}). Ejecuta: IconManager.sh webui data',
             esperando: 'esperando al router',
-            noCompletada: 'No se pudo completar la accion.',
+            noCompletada: 'No se pudo completar la acción.',
             iconoPara: 'Icono para {0} ({1})',
             aplicando: 'Aplicando el icono a {0}',
             subiendoA: 'Subiendo el icono a {0}',
             resumen: '{0} dispositivos, {1} con icono',
             mostrando: ' (mostrando {0})',
             datosDe: 'Datos de {0} - {1} iconos en la biblioteca',
-            bibliotecaVacia: 'Todavia no hay ningun icono en la biblioteca. Usa el boton ' +
-                'de anadir para crear el primero.',
+            bibliotecaVacia: 'Todavía no hay ningún icono en la biblioteca. Usa el botón ' +
+                'de añadir para crear el primero.',
             unEquipo: '1 equipo',
             nEquipos: '{0} equipos',
             sinEquipos: 'Sin equipos',
-            ningunEquipo: 'Ningun equipo usa este icono',
+            ningunEquipo: 'Ningún equipo usa este icono',
             unEquipoUsa: '1 equipo usa este icono',
             nEquiposUsan: '{0} equipos usan este icono',
             sinNombre: '(sin nombre)',
-            confirmarEliminar: 'Eliminar este icono de la biblioteca?',
-            equipoSinIcono: '1 equipo lo usa y se quedara sin icono.',
-            equiposSinIcono: '{0} equipos lo usan y se quedaran sin icono.',
+            confirmarEliminar: '¿Eliminar este icono de la biblioteca?',
+            equipoSinIcono: '1 equipo lo usa y se quedará sin icono.',
+            equiposSinIcono: '{0} equipos lo usan y se quedarán sin icono.',
             eliminandoBiblioteca: 'Eliminando el icono de la biblioteca',
             eliminadoBiblioteca: 'Icono eliminado de la biblioteca.',
-            confirmarSustituir: 'Sustituir la imagen de este icono?',
-            cambiarEquipo: 'Se cambiara tambien el icono de 1 equipo.',
-            cambiarEquipos: 'Se cambiaran tambien los iconos de {0} equipos.',
+            confirmarSustituir: '¿Sustituir la imagen de este icono?',
+            cambiarEquipo: 'Se cambiará también el icono de 1 equipo.',
+            cambiarEquipos: 'Se cambiarán también los iconos de {0} equipos.',
             sustituyendo: 'Sustituyendo el icono',
             sustituyendoUno: 'Sustituyendo el icono en 1 equipo',
             sustituyendoEn: 'Sustituyendo el icono en {0} equipos',
             sustituido: 'Icono sustituido en la biblioteca.',
             sinDatos: '(sin datos)',
             rutaPorDefecto: ' (ruta por defecto)',
-            carpetaNoDisponible: ' (la carpeta fija no esta disponible; se usa esta)',
+            carpetaNoDisponible: ' (la carpeta fija no está disponible; se usa esta)',
             carpetaFija: ' (carpeta fija)',
             red: 'Red: ',
             usb: 'USB: ',
@@ -172,7 +172,7 @@
             sinCopias: 'No hay copias guardadas.',
             copia: 'Copia',
             carpeta: 'Carpeta',
-            tamano: 'Tamano',
+            tamano: 'Tamaño',
             restaurar: 'Restaurar',
             eliminar: 'Eliminar',
             creandoCopia: 'Creando la copia...',
@@ -187,9 +187,9 @@
             eliminandoCopiaMsg: 'Eliminando la copia de seguridad',
             restaurandoCopia: 'Restaurando la copia...',
             restaurandoCopiaMsg: 'Restaurando la copia de seguridad',
-            confirmarEliminarCopia: 'Eliminar esta copia de seguridad?\n\n{0}\n\nSe borra ' +
+            confirmarEliminarCopia: '¿Eliminar esta copia de seguridad?\n\n{0}\n\nSe borra ' +
                 'el archivo de la carpeta. Los iconos actuales no se tocan.',
-            confirmarRestaurar: 'Restaurar esta copia?\n\n{0}\n\nSe sustituiran los iconos ' +
+            confirmarRestaurar: '¿Restaurar esta copia?\n\n{0}\n\nSe sustituirán los iconos ' +
                 'actuales y la biblioteca. Antes se guarda una copia del estado actual.',
             copiaCreadaEn: 'Copia creada en: {0}',
             listaActualizada: 'Lista actualizada.',
@@ -198,33 +198,33 @@
             descargaNo: 'No se pudo preparar la descarga.',
             copiaRestaurada: 'Copia restaurada.',
             carpetaGuardada: 'Carpeta guardada: {0}',
-            carpetaNoGuardada: 'No se pudo guardar: comprueba que la carpeta esta montada ' +
+            carpetaNoGuardada: 'No se pudo guardar: comprueba que la carpeta está montada ' +
                 'y se puede escribir.',
             copiaNoEliminada: 'No se pudo eliminar la copia.',
             copiaEliminada: 'Copia eliminada.',
             soloPng: 'Solo se aceptan PNG o JPEG.',
             noImagen: 'No se pudo leer la imagen.',
-            anadidoBiblioteca: 'Icono anadido a la biblioteca.',
-            descargado: 'Descargado {0}. Copialo a icons/ y pulsa Recargar.',
-            confirmarImportar: 'Copiar a la biblioteca los iconos que ya usan los equipos?' +
-                '\n\nSolo se anaden los que no esten ya; las imagenes repetidas no se duplican.',
+            anadidoBiblioteca: 'Icono añadido a la biblioteca.',
+            descargado: 'Descargado {0}. Cópialo a icons/ y pulsa Recargar.',
+            confirmarImportar: '¿Copiar a la biblioteca los iconos que ya usan los equipos?' +
+                '\n\nSolo se añaden los que no estén ya; las imágenes repetidas no se duplican.',
             importando: 'Importando los iconos en uso',
-            importacionTerminada: 'Importacion terminada.',
+            importacionTerminada: 'Importación terminada.',
             buscarActualizacion: 'Buscar actualizaciones',
             comprobandoVersion: 'Comprobando si hay versiones nuevas',
-            versionAlDia: 'Es la ultima version (comprobado {0}).',
+            versionAlDia: 'Es la última versión (comprobado {0}).',
             actualizarA: 'Actualizar a {0}',
             actualizandoVersion: 'Actualizando a {0}',
-            actualizandoAviso: 'La pagina se recargara sola al terminar. No cierres esta ' +
-                'pestana.',
-            actualizacionFallida: 'No se pudo actualizar. Comprueba la conexion del router e ' +
-                'intentalo otra vez.',
-            noComprobarVersion: 'No se pudo comprobar. Revisa la conexion a internet del ' +
+            actualizandoAviso: 'La página se recargará sola al terminar. No cierres esta ' +
+                'pestaña.',
+            actualizacionFallida: 'No se pudo actualizar. Comprueba la conexión del router e ' +
+                'inténtalo otra vez.',
+            noComprobarVersion: 'No se pudo comprobar. Revisa la conexión a internet del ' +
                 'router.',
-            confirmarActualizar: 'Actualizar IconManager a la version {0}?\n\nSe instala ' +
-                'la version publicada en el repositorio y la pagina se recargara sola al ' +
+            confirmarActualizar: '¿Actualizar IconManager a la versión {0}?\n\nSe instala ' +
+                'la versión publicada en el repositorio y la página se recargará sola al ' +
                 'terminar. Los iconos y las copias de seguridad no se tocan.',
-            recargandoPagina: 'Version {0} instalada. Recargando la pagina...'
+            recargandoPagina: 'Versión {0} instalada. Recargando la página...'
         },
         en: {
             // Textos fijos de la pagina (atributos data-im del ASP).
