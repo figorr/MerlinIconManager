@@ -72,40 +72,41 @@ function initial() {
 
   <div id="im-cabecera">
     <h1>IconManager</h1>
-    <p id="im-subtitulo">Cargando...</p>
-    <p id="im-descripcion">Pulsa en un dispositivo para elegir su icono. Los iconos se
+    <p id="im-subtitulo" data-im="cargando">Cargando...</p>
+    <p id="im-descripcion" data-im-html="descripcion">Pulsa en un dispositivo para elegir su icono. Los iconos se
     guardan en <span class="im-codigo">/jffs/usericon</span> y no se toca ni la nvram ni dnsmasq.</p>
   </div>
 
   <div class="im-panel">
-    <div class="im-panel-titulo">Dispositivos</div>
+    <div class="im-panel-titulo" data-im="dispositivos">Dispositivos</div>
     <div class="im-panel-cuerpo">
 
       <div class="im-barra">
-        <button type="button" class="im-boton" id="im-biblioteca">Editar biblioteca</button>
-        <input type="search" id="im-buscar" placeholder="Buscar MAC, IP o equipo..." autocomplete="off" />
+        <button type="button" class="im-boton" id="im-biblioteca" data-im="editarBiblioteca">Editar biblioteca</button>
+        <input type="search" id="im-buscar" data-im-placeholder="buscar"
+          placeholder="Buscar MAC, IP o equipo..." autocomplete="off" />
         <select id="im-filtro">
-          <option value="todos">Todos</option>
-          <option value="sin">Sin icono</option>
-          <option value="con">Con icono</option>
+          <option value="todos" data-im="todos">Todos</option>
+          <option value="sin" data-im="sinIcono">Sin icono</option>
+          <option value="con" data-im="conIcono">Con icono</option>
         </select>
-        <button type="button" class="im-boton" id="im-recargar">Recargar</button>
+        <button type="button" class="im-boton" id="im-recargar" data-im="recargar">Recargar</button>
       </div>
 
       <div class="im-tabla-caja">
         <table id="im-tabla">
           <thead>
             <tr>
-              <th class="im-col-icono">Icono</th>
-              <th>MAC</th>
-              <th>IP</th>
-              <th>Equipo</th>
-              <th class="im-col-estado">Estado</th>
+              <th class="im-col-icono" data-im="icono">Icono</th>
+              <th data-im="mac">MAC</th>
+              <th data-im="ip">IP</th>
+              <th data-im="equipo">Equipo</th>
+              <th class="im-col-estado" data-im="estado">Estado</th>
             </tr>
           </thead>
           <tbody id="im-cuerpo"></tbody>
         </table>
-        <p id="im-vacio" class="im-oculto">No hay dispositivos que coincidan.</p>
+        <p id="im-vacio" class="im-oculto" data-im="sinDispositivos">No hay dispositivos que coincidan.</p>
       </div>
 
       <div class="im-pie">
@@ -130,19 +131,19 @@ function initial() {
 <!-- Elegir icono para un dispositivo -->
 <div id="im-modal" class="im-modal-oculto">
   <div class="im-modal-caja">
-    <div class="im-modal-titulo" id="im-modal-titulo">Elegir icono</div>
+    <div class="im-modal-titulo" id="im-modal-titulo" data-im="elegirIcono">Elegir icono</div>
 
     <div class="im-modal-cuerpo">
-      <p class="im-pista">Elige un icono de la biblioteca. Doble clic para aplicarlo.</p>
+      <p class="im-pista" data-im="pistaElegir">Elige un icono de la biblioteca. Doble clic para aplicarlo.</p>
       <div id="im-galeria"></div>
 
       <div id="im-nuevo-preview" class="im-nuevo-preview im-oculto">
         <img id="im-nuevo-img" alt="" />
         <div class="im-nuevo-texto">
-          <p>Convertido a 85x85. Se guarda en la biblioteca y se aplica a este dispositivo.</p>
+          <p data-im="convertidoDispositivo">Convertido a 85x85. Se guarda en la biblioteca y se aplica a este dispositivo.</p>
           <div class="im-acciones">
-            <button type="button" class="im-boton im-principal" id="im-subir">Subir y aplicar</button>
-            <button type="button" class="im-boton" id="im-descargar">Descargar .log</button>
+            <button type="button" class="im-boton im-principal" id="im-subir" data-im="subirYAplicar">Subir y aplicar</button>
+            <button type="button" class="im-boton" id="im-descargar" data-im="descargarLog">Descargar .log</button>
           </div>
           <span class="im-pista" id="im-descarga-info"></span>
         </div>
@@ -152,13 +153,13 @@ function initial() {
 
     <div class="im-modal-pie">
       <div class="im-bib-pie-nuevo">
-        <button type="button" class="im-boton" id="im-anadir">Anadir icono desde el PC...</button>
+        <button type="button" class="im-boton" id="im-anadir" data-im="anadirDesdePc">Anadir icono desde el PC...</button>
         <input type="file" id="im-archivo" accept="image/png,image/jpeg" class="im-oculto" />
         <span class="im-pista" id="im-anadir-info"></span>
       </div>
       <div>
-        <button type="button" class="im-boton" id="im-cancelar">Cancelar</button>
-        <button type="button" class="im-boton im-principal" id="im-aceptar" disabled="disabled">Aceptar</button>
+        <button type="button" class="im-boton" id="im-cancelar" data-im="cancelar">Cancelar</button>
+        <button type="button" class="im-boton im-principal" id="im-aceptar" disabled="disabled" data-im="aceptar">Aceptar</button>
       </div>
     </div>
   </div>
@@ -167,10 +168,10 @@ function initial() {
 <!-- Editar la biblioteca -->
 <div id="im-biblioteca-modal" class="im-modal-oculto">
   <div class="im-modal-caja">
-    <div class="im-modal-titulo">Biblioteca de iconos</div>
+    <div class="im-modal-titulo" data-im="bibliotecaTitulo">Biblioteca de iconos</div>
 
     <div class="im-modal-cuerpo">
-      <p class="im-pista">Pulsa un icono para ver que equipos lo usan, sustituir la imagen
+      <p class="im-pista" data-im="pistaBiblioteca">Pulsa un icono para ver que equipos lo usan, sustituir la imagen
       o eliminarlo de la biblioteca. Vuelve a pulsarlo para quitar la seleccion.</p>
       <div id="im-bib-galeria"></div>
 
@@ -181,8 +182,8 @@ function initial() {
             <p class="im-editor-titulo" id="im-bib-uso"></p>
             <div class="im-bib-equipos" id="im-bib-equipos"></div>
             <div class="im-acciones">
-              <button type="button" class="im-boton" id="im-bib-sustituir">Sustituir icono...</button>
-              <button type="button" class="im-boton" id="im-bib-eliminar">Eliminar de la biblioteca</button>
+              <button type="button" class="im-boton" id="im-bib-sustituir" data-im="sustituir">Sustituir icono...</button>
+              <button type="button" class="im-boton" id="im-bib-eliminar" data-im="eliminarBiblioteca">Eliminar de la biblioteca</button>
               <input type="file" id="im-bib-sustituir-archivo" accept="image/png,image/jpeg" class="im-oculto" />
             </div>
             <span class="im-pista" id="im-bib-info"></span>
@@ -193,10 +194,10 @@ function initial() {
       <div id="im-bib-preview" class="im-nuevo-preview im-oculto">
         <img id="im-bib-img" alt="" />
         <div class="im-nuevo-texto">
-          <p>Convertido a 85x85. Se guarda en la biblioteca para asignarlo cuando quieras.</p>
+          <p data-im="convertidoBiblioteca">Convertido a 85x85. Se guarda en la biblioteca para asignarlo cuando quieras.</p>
           <div class="im-acciones">
-            <button type="button" class="im-boton im-principal" id="im-bib-subir">Subir a la biblioteca</button>
-            <button type="button" class="im-boton" id="im-bib-descargar">Descargar .log</button>
+            <button type="button" class="im-boton im-principal" id="im-bib-subir" data-im="subirBiblioteca">Subir a la biblioteca</button>
+            <button type="button" class="im-boton" id="im-bib-descargar" data-im="descargarLog">Descargar .log</button>
           </div>
           <span class="im-pista" id="im-bib-descarga-info"></span>
         </div>
@@ -205,13 +206,13 @@ function initial() {
 
     <div class="im-modal-pie">
       <div class="im-bib-pie-nuevo">
-        <button type="button" class="im-boton" id="im-bib-anadir">Anadir icono a la biblioteca...</button>
-        <button type="button" class="im-boton" id="im-bib-importar">Importar los iconos en uso</button>
-        <button type="button" class="im-boton" id="im-bib-copias">Copias de seguridad...</button>
+        <button type="button" class="im-boton" id="im-bib-anadir" data-im="anadirBiblioteca">Anadir icono a la biblioteca...</button>
+        <button type="button" class="im-boton" id="im-bib-importar" data-im="importar">Importar los iconos en uso</button>
+        <button type="button" class="im-boton" id="im-bib-copias" data-im="copias">Copias de seguridad...</button>
         <input type="file" id="im-bib-archivo" accept="image/png,image/jpeg" class="im-oculto" />
         <span class="im-pista" id="im-bib-anadir-info"></span>
       </div>
-      <button type="button" class="im-boton" id="im-bib-cerrar">Cerrar</button>
+      <button type="button" class="im-boton" id="im-bib-cerrar" data-im="cerrar">Cerrar</button>
     </div>
   </div>
 </div>
@@ -219,19 +220,20 @@ function initial() {
 <!-- Copias de seguridad -->
 <div id="im-copias-modal" class="im-modal-oculto">
   <div class="im-modal-caja">
-    <div class="im-modal-titulo">Copias de seguridad</div>
+    <div class="im-modal-titulo" data-im="copiasTitulo">Copias de seguridad</div>
 
     <div class="im-modal-cuerpo">
-      <p class="im-pista">Carpeta de copias actual: <span class="im-codigo" id="im-copias-dir"></span>
-      <span id="im-copias-modo"></span></p>
+      <p class="im-pista"><span data-im="carpetaActual">Carpeta de copias actual:</span>
+      <span class="im-codigo" id="im-copias-dir"></span> <span id="im-copias-modo"></span></p>
 
       <div class="im-copias-destino">
-        <label class="im-pista" for="im-copias-montajes">Carpeta de destino:</label>
-        <select id="im-copias-montajes" title="Elegir donde guardar las copias">
-          <option value="">Cargando...</option>
+        <label class="im-pista" for="im-copias-montajes" data-im="carpetaDestino">Carpeta de destino:</label>
+        <select id="im-copias-montajes" data-im-title="elegirDestino"
+          title="Elegir donde guardar las copias">
+          <option value="" data-im="cargando">Cargando...</option>
         </select>
       </div>
-      <p class="im-pista">Solo se puede usar una carpeta de un USB o recurso de red montado ahora
+      <p class="im-pista" data-im="pistaCopias">Solo se puede usar una carpeta de un USB o recurso de red montado ahora
       mismo; si se desmonta, las copias vuelven a la carpeta interna hasta que vuelva. Al crear una
       copia se sustituye la anterior. Para restaurar una copia guardada en el PC, copia el .tar.gz
       en la carpeta de copias y pulsa Actualizar lista.</p>
@@ -243,11 +245,11 @@ function initial() {
 
     <div class="im-modal-pie">
       <div class="im-bib-pie-nuevo">
-        <button type="button" class="im-boton im-principal" id="im-copias-crear">Hacer copia ahora</button>
-        <button type="button" class="im-boton" id="im-copias-pc">Descargar copia al PC</button>
-        <button type="button" class="im-boton" id="im-copias-refrescar">Actualizar lista</button>
+        <button type="button" class="im-boton im-principal" id="im-copias-crear" data-im="hacerCopia">Hacer copia ahora</button>
+        <button type="button" class="im-boton" id="im-copias-pc" data-im="descargarPc">Descargar copia al PC</button>
+        <button type="button" class="im-boton" id="im-copias-refrescar" data-im="actualizarLista">Actualizar lista</button>
       </div>
-      <button type="button" class="im-boton" id="im-copias-cerrar">Cerrar</button>
+      <button type="button" class="im-boton" id="im-copias-cerrar" data-im="cerrar">Cerrar</button>
     </div>
   </div>
 </div>

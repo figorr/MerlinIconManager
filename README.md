@@ -17,7 +17,8 @@ working exactly as before if you remove it.
 > (BusyBox, no bash, no jq, 63 MB JFFS). It has not been run on a real router
 > yet, so treat it as experimental. See [Limitations](#limitations).
 
-The WebUI and the code comments are in Spanish.
+The WebUI follows the router language: Spanish when the WebUI is set to `ES`,
+English for any other language. The code comments are in Spanish.
 
 ## What it does
 

@@ -61,6 +61,350 @@
     var ultimoTexto = null;
     var sondeoId = 0;
 
+    // --- idioma -------------------------------------------------------------
+
+    // El firmware guarda el idioma de la WebUI en preferred_lang (ES, EN...).
+    // La pestana solo tiene castellano e ingles: si el router esta en ES se usa
+    // castellano y para cualquier otro idioma se usa ingles.
+    var TEXTOS = {
+        es: {
+            // Textos fijos de la pagina (atributos data-im del ASP).
+            cargando: 'Cargando...',
+            descripcion: 'Pulsa en un dispositivo para elegir su icono. Los iconos se ' +
+                'guardan en <span class="im-codigo">/jffs/usericon</span> y no se toca ' +
+                'ni la nvram ni dnsmasq.',
+            dispositivos: 'Dispositivos',
+            editarBiblioteca: 'Editar biblioteca',
+            buscar: 'Buscar MAC, IP o equipo...',
+            todos: 'Todos',
+            sinIcono: 'Sin icono',
+            conIcono: 'Con icono',
+            recargar: 'Recargar',
+            icono: 'Icono',
+            mac: 'MAC',
+            ip: 'IP',
+            equipo: 'Equipo',
+            estado: 'Estado',
+            sinDispositivos: 'No hay dispositivos que coincidan.',
+            elegirIcono: 'Elegir icono',
+            pistaElegir: 'Elige un icono de la biblioteca. Doble clic para aplicarlo.',
+            convertidoDispositivo: 'Convertido a 85x85. Se guarda en la biblioteca y se ' +
+                'aplica a este dispositivo.',
+            subirYAplicar: 'Subir y aplicar',
+            descargarLog: 'Descargar .log',
+            anadirDesdePc: 'Anadir icono desde el PC...',
+            cancelar: 'Cancelar',
+            aceptar: 'Aceptar',
+            bibliotecaTitulo: 'Biblioteca de iconos',
+            pistaBiblioteca: 'Pulsa un icono para ver que equipos lo usan, sustituir la ' +
+                'imagen o eliminarlo de la biblioteca. Vuelve a pulsarlo para quitar la ' +
+                'seleccion.',
+            sustituir: 'Sustituir icono...',
+            eliminarBiblioteca: 'Eliminar de la biblioteca',
+            convertidoBiblioteca: 'Convertido a 85x85. Se guarda en la biblioteca para ' +
+                'asignarlo cuando quieras.',
+            subirBiblioteca: 'Subir a la biblioteca',
+            anadirBiblioteca: 'Anadir icono a la biblioteca...',
+            importar: 'Importar los iconos en uso',
+            copias: 'Copias de seguridad...',
+            cerrar: 'Cerrar',
+            copiasTitulo: 'Copias de seguridad',
+            carpetaActual: 'Carpeta de copias actual:',
+            carpetaDestino: 'Carpeta de destino:',
+            elegirDestino: 'Elegir donde guardar las copias',
+            pistaCopias: 'Solo se puede usar una carpeta de un USB o recurso de red ' +
+                'montado ahora mismo; si se desmonta, las copias vuelven a la carpeta ' +
+                'interna hasta que vuelva. Al crear una copia se sustituye la anterior. ' +
+                'Para restaurar una copia guardada en el PC, copia el .tar.gz en la ' +
+                'carpeta de copias y pulsa Actualizar lista.',
+            hacerCopia: 'Hacer copia ahora',
+            descargarPc: 'Descargar copia al PC',
+            actualizarLista: 'Actualizar lista',
+
+            // Mensajes y textos que genera el JS.
+            cargandoDatos: 'Cargando datos del router...',
+            errorDatos: 'No se pudo leer los datos ({0}). Ejecuta: IconManager.sh webui data',
+            esperando: 'esperando al router',
+            noCompletada: 'No se pudo completar la accion.',
+            iconoPara: 'Icono para {0} ({1})',
+            aplicando: 'Aplicando el icono a {0}',
+            subiendoA: 'Subiendo el icono a {0}',
+            resumen: '{0} dispositivos, {1} con icono',
+            mostrando: ' (mostrando {0})',
+            datosDe: 'Datos de {0} - {1} iconos en la biblioteca',
+            bibliotecaVacia: 'Todavia no hay ningun icono en la biblioteca. Usa el boton ' +
+                'de anadir para crear el primero.',
+            unEquipo: '1 equipo',
+            nEquipos: '{0} equipos',
+            sinEquipos: 'Sin equipos',
+            ningunEquipo: 'Ningun equipo usa este icono',
+            unEquipoUsa: '1 equipo usa este icono',
+            nEquiposUsan: '{0} equipos usan este icono',
+            sinNombre: '(sin nombre)',
+            confirmarEliminar: 'Eliminar este icono de la biblioteca?',
+            equipoSinIcono: '1 equipo lo usa y se quedara sin icono.',
+            equiposSinIcono: '{0} equipos lo usan y se quedaran sin icono.',
+            eliminandoBiblioteca: 'Eliminando el icono de la biblioteca',
+            eliminadoBiblioteca: 'Icono eliminado de la biblioteca.',
+            confirmarSustituir: 'Sustituir la imagen de este icono?',
+            cambiarEquipo: 'Se cambiara tambien el icono de 1 equipo.',
+            cambiarEquipos: 'Se cambiaran tambien los iconos de {0} equipos.',
+            sustituyendo: 'Sustituyendo el icono',
+            sustituyendoUno: 'Sustituyendo el icono en 1 equipo',
+            sustituyendoEn: 'Sustituyendo el icono en {0} equipos',
+            sustituido: 'Icono sustituido en la biblioteca.',
+            sinDatos: '(sin datos)',
+            rutaPorDefecto: ' (ruta por defecto)',
+            carpetaNoDisponible: ' (la carpeta fija no esta disponible; se usa esta)',
+            carpetaFija: ' (carpeta fija)',
+            red: 'Red: ',
+            usb: 'USB: ',
+            carpetaInterna: 'Carpeta interna del addon',
+            carpetaActualOpcion: 'Carpeta actual: {0}',
+            sinCopias: 'No hay copias guardadas.',
+            copia: 'Copia',
+            carpeta: 'Carpeta',
+            tamano: 'Tamano',
+            restaurar: 'Restaurar',
+            eliminar: 'Eliminar',
+            creandoCopia: 'Creando la copia...',
+            creandoCopiaMsg: 'Creando copia de seguridad',
+            preparandoCopia: 'Preparando la copia...',
+            preparandoCopiaMsg: 'Preparando la copia para el PC',
+            actualizandoLista: 'Actualizando la lista...',
+            actualizandoListaMsg: 'Actualizando la lista de copias',
+            guardandoCarpeta: 'Guardando carpeta...',
+            guardandoCarpetaMsg: 'Guardando la carpeta de copias',
+            eliminandoCopia: 'Eliminando la copia...',
+            eliminandoCopiaMsg: 'Eliminando la copia de seguridad',
+            restaurandoCopia: 'Restaurando la copia...',
+            restaurandoCopiaMsg: 'Restaurando la copia de seguridad',
+            confirmarEliminarCopia: 'Eliminar esta copia de seguridad?\n\n{0}\n\nSe borra ' +
+                'el archivo de la carpeta. Los iconos actuales no se tocan.',
+            confirmarRestaurar: 'Restaurar esta copia?\n\n{0}\n\nSe sustituiran los iconos ' +
+                'actuales y la biblioteca. Antes se guarda una copia del estado actual.',
+            copiaCreadaEn: 'Copia creada en: {0}',
+            listaActualizada: 'Lista actualizada.',
+            descargaIniciada: 'Descarga iniciada: {0}. Se guarda en la carpeta de descargas ' +
+                'de tu navegador.',
+            descargaNo: 'No se pudo preparar la descarga.',
+            copiaRestaurada: 'Copia restaurada.',
+            carpetaGuardada: 'Carpeta guardada: {0}',
+            carpetaNoGuardada: 'No se pudo guardar: comprueba que la carpeta esta montada ' +
+                'y se puede escribir.',
+            copiaNoEliminada: 'No se pudo eliminar la copia.',
+            copiaEliminada: 'Copia eliminada.',
+            soloPng: 'Solo se aceptan PNG o JPEG.',
+            noImagen: 'No se pudo leer la imagen.',
+            anadidoBiblioteca: 'Icono anadido a la biblioteca.',
+            descargado: 'Descargado {0}. Copialo a icons/ y pulsa Recargar.',
+            confirmarImportar: 'Copiar a la biblioteca los iconos que ya usan los equipos?' +
+                '\n\nSolo se anaden los que no esten ya; las imagenes repetidas no se duplican.',
+            importando: 'Importando los iconos en uso',
+            importacionTerminada: 'Importacion terminada.'
+        },
+        en: {
+            // Textos fijos de la pagina (atributos data-im del ASP).
+            cargando: 'Loading...',
+            descripcion: 'Click a device to choose its icon. Icons are stored in ' +
+                '<span class="im-codigo">/jffs/usericon</span>; nvram and dnsmasq are ' +
+                'left untouched.',
+            dispositivos: 'Devices',
+            editarBiblioteca: 'Edit library',
+            buscar: 'Search MAC, IP or device...',
+            todos: 'All',
+            sinIcono: 'No icon',
+            conIcono: 'With icon',
+            recargar: 'Reload',
+            icono: 'Icon',
+            mac: 'MAC',
+            ip: 'IP',
+            equipo: 'Device',
+            estado: 'Status',
+            sinDispositivos: 'No devices match.',
+            elegirIcono: 'Choose icon',
+            pistaElegir: 'Choose an icon from the library. Double-click to apply it.',
+            convertidoDispositivo: 'Converted to 85x85. It is saved to the library and ' +
+                'applied to this device.',
+            subirYAplicar: 'Upload and apply',
+            descargarLog: 'Download .log',
+            anadirDesdePc: 'Add icon from PC...',
+            cancelar: 'Cancel',
+            aceptar: 'OK',
+            bibliotecaTitulo: 'Icon library',
+            pistaBiblioteca: 'Click an icon to see which devices use it, replace the ' +
+                'image or delete it from the library. Click it again to clear the selection.',
+            sustituir: 'Replace icon...',
+            eliminarBiblioteca: 'Delete from library',
+            convertidoBiblioteca: 'Converted to 85x85. It is saved to the library so you ' +
+                'can assign it later.',
+            subirBiblioteca: 'Upload to library',
+            anadirBiblioteca: 'Add icon to library...',
+            importar: 'Import icons in use',
+            copias: 'Backups...',
+            cerrar: 'Close',
+            copiasTitulo: 'Backups',
+            carpetaActual: 'Current backup folder:',
+            carpetaDestino: 'Destination folder:',
+            elegirDestino: 'Choose where backups are stored',
+            pistaCopias: 'Only a folder on a currently mounted USB drive or network ' +
+                'share can be used; if it is unmounted, backups go back to the internal ' +
+                'folder until it returns. Creating a backup replaces the previous one. ' +
+                'To restore a backup stored on the PC, copy the .tar.gz into the backup ' +
+                'folder and click Refresh list.',
+            hacerCopia: 'Back up now',
+            descargarPc: 'Download backup to PC',
+            actualizarLista: 'Refresh list',
+
+            // Mensajes y textos que genera el JS.
+            cargandoDatos: 'Loading data from the router...',
+            errorDatos: 'Could not read the data ({0}). Run: IconManager.sh webui data',
+            esperando: 'waiting for the router',
+            noCompletada: 'The action could not be completed.',
+            iconoPara: 'Icon for {0} ({1})',
+            aplicando: 'Applying the icon to {0}',
+            subiendoA: 'Uploading the icon to {0}',
+            resumen: '{0} devices, {1} with icon',
+            mostrando: ' (showing {0})',
+            datosDe: 'Data from {0} - {1} icons in the library',
+            bibliotecaVacia: 'There are no icons in the library yet. Use the add button ' +
+                'to create the first one.',
+            unEquipo: '1 device',
+            nEquipos: '{0} devices',
+            sinEquipos: 'No devices',
+            ningunEquipo: 'No device uses this icon',
+            unEquipoUsa: '1 device uses this icon',
+            nEquiposUsan: '{0} devices use this icon',
+            sinNombre: '(no name)',
+            confirmarEliminar: 'Delete this icon from the library?',
+            equipoSinIcono: '1 device uses it and will be left without an icon.',
+            equiposSinIcono: '{0} devices use it and will be left without an icon.',
+            eliminandoBiblioteca: 'Deleting the icon from the library',
+            eliminadoBiblioteca: 'Icon deleted from the library.',
+            confirmarSustituir: 'Replace the image of this icon?',
+            cambiarEquipo: 'The icon of 1 device will also change.',
+            cambiarEquipos: 'The icons of {0} devices will also change.',
+            sustituyendo: 'Replacing the icon',
+            sustituyendoUno: 'Replacing the icon on 1 device',
+            sustituyendoEn: 'Replacing the icon on {0} devices',
+            sustituido: 'Icon replaced in the library.',
+            sinDatos: '(no data)',
+            rutaPorDefecto: ' (default path)',
+            carpetaNoDisponible: ' (the fixed folder is not available; using this one)',
+            carpetaFija: ' (fixed folder)',
+            red: 'Network: ',
+            usb: 'USB: ',
+            carpetaInterna: 'Internal addon folder',
+            carpetaActualOpcion: 'Current folder: {0}',
+            sinCopias: 'No backups stored.',
+            copia: 'Backup',
+            carpeta: 'Folder',
+            tamano: 'Size',
+            restaurar: 'Restore',
+            eliminar: 'Delete',
+            creandoCopia: 'Creating the backup...',
+            creandoCopiaMsg: 'Creating backup',
+            preparandoCopia: 'Preparing the backup...',
+            preparandoCopiaMsg: 'Preparing the backup for the PC',
+            actualizandoLista: 'Refreshing the list...',
+            actualizandoListaMsg: 'Refreshing the backup list',
+            guardandoCarpeta: 'Saving folder...',
+            guardandoCarpetaMsg: 'Saving the backup folder',
+            eliminandoCopia: 'Deleting the backup...',
+            eliminandoCopiaMsg: 'Deleting the backup',
+            restaurandoCopia: 'Restoring the backup...',
+            restaurandoCopiaMsg: 'Restoring the backup',
+            confirmarEliminarCopia: 'Delete this backup?\n\n{0}\n\nThe file is removed ' +
+                'from the folder. Current icons are not touched.',
+            confirmarRestaurar: 'Restore this backup?\n\n{0}\n\nCurrent icons and the ' +
+                'library will be replaced. A backup of the current state is saved first.',
+            copiaCreadaEn: 'Backup created in: {0}',
+            listaActualizada: 'List refreshed.',
+            descargaIniciada: 'Download started: {0}. It is saved in your browser ' +
+                'downloads folder.',
+            descargaNo: 'Could not prepare the download.',
+            copiaRestaurada: 'Backup restored.',
+            carpetaGuardada: 'Folder saved: {0}',
+            carpetaNoGuardada: 'Could not save: check that the folder is mounted and ' +
+                'writable.',
+            copiaNoEliminada: 'Could not delete the backup.',
+            copiaEliminada: 'Backup deleted.',
+            soloPng: 'Only PNG or JPEG are accepted.',
+            noImagen: 'Could not read the image.',
+            anadidoBiblioteca: 'Icon added to the library.',
+            descargado: 'Downloaded {0}. Copy it to icons/ and click Reload.',
+            confirmarImportar: 'Copy the icons already used by devices into the library?' +
+                '\n\nOnly missing ones are added; repeated images are not duplicated.',
+            importando: 'Importing icons in use',
+            importacionTerminada: 'Import finished.'
+        }
+    };
+    var IDIOMA = 'en';
+
+    function idiomaElegido() {
+        var forzado = '';
+        var encontrado = /[?&]lang=([A-Za-z_-]+)/.exec(String(window.location.search || ''));
+        if (encontrado) {
+            forzado = encontrado[1];
+        }
+        if (!forzado && typeof window.IM_IDIOMA === 'string') {
+            forzado = window.IM_IDIOMA;
+        }
+        if (!forzado) {
+            var campo = document.getElementById('preferred_lang');
+            forzado = campo ? campo.value : '';
+        }
+        forzado = String(forzado || '').replace(/^\s+|\s+$/g, '').toUpperCase();
+        return forzado.indexOf('ES') === 0 ? 'es' : 'en';
+    }
+
+    function t(clave, valores) {
+        var texto = TEXTOS[IDIOMA] ? TEXTOS[IDIOMA][clave] : null;
+        if (texto === undefined || texto === null) {
+            texto = TEXTOS.es[clave];
+        }
+        if (texto === undefined || texto === null) {
+            return clave;
+        }
+        if (valores) {
+            for (var i = 0; i < valores.length; i++) {
+                texto = texto.split('{' + i + '}').join(String(valores[i]));
+            }
+        }
+        return texto;
+    }
+
+    function esperandoTexto(clave, valores) {
+        return t(clave, valores) + '... ' + t('esperando');
+    }
+
+    // Traduce los textos fijos del ASP y deja el idioma listo antes de que
+    // initial() de la pagina llame a imIniciar().
+    function aplicarIdioma() {
+        IDIOMA = idiomaElegido();
+        document.documentElement.lang = IDIOMA;
+
+        var i;
+        var nodos = document.querySelectorAll('[data-im]');
+        for (i = 0; i < nodos.length; i++) {
+            nodos[i].textContent = t(nodos[i].getAttribute('data-im'));
+        }
+        nodos = document.querySelectorAll('[data-im-html]');
+        for (i = 0; i < nodos.length; i++) {
+            nodos[i].innerHTML = t(nodos[i].getAttribute('data-im-html'));
+        }
+        nodos = document.querySelectorAll('[data-im-placeholder]');
+        for (i = 0; i < nodos.length; i++) {
+            nodos[i].setAttribute('placeholder',
+                t(nodos[i].getAttribute('data-im-placeholder')));
+        }
+        nodos = document.querySelectorAll('[data-im-title]');
+        for (i = 0; i < nodos.length; i++) {
+            nodos[i].setAttribute('title', t(nodos[i].getAttribute('data-im-title')));
+        }
+    }
+
+
     // --- utilidades ---------------------------------------------------------
 
     function avisar(texto) {
@@ -145,14 +489,14 @@
         }
     }
 
-    function enviar(accion, mensaje) {
+    function enviar(accion, clave, valores) {
         document.form.action_script.value = accion;
         // next_page/current_page vacios: si no, el firmware recarga la pagina
         // al terminar la accion y se cierran los modales.
         document.form.next_page.value = '';
         document.form.current_page.value = '';
         document.form.submit();
-        avisar(mensaje + '... esperando al router');
+        avisar(esperandoTexto(clave, valores));
         esperarYRecargar();
     }
 
@@ -163,7 +507,7 @@
     // --- datos --------------------------------------------------------------
 
     function cargar() {
-        avisar('Cargando datos del router...');
+        avisar(t('cargandoDatos'));
 
         if (window.IM_DATOS) {
             datos = window.IM_DATOS;
@@ -184,8 +528,7 @@
                 trasCargar();
             })
             .catch(function (error) {
-                avisar('No se pudo leer los datos (' + error.message +
-                    '). Ejecuta: IconManager.sh webui data');
+                avisar(t('errorDatos', [error.message]));
             });
     }
 
@@ -245,13 +588,12 @@
                         desbloquearBiblioteca();
                         if (bibModal.className.indexOf('im-modal-oculto') < 0) {
                             if (bibAcciones.className.indexOf('im-oculto') < 0) {
-                                bibInfo.textContent = 'No se pudo completar la accion.';
+                                bibInfo.textContent = t('noCompletada');
                             } else {
-                                bibAnadirInfo.textContent = 'No se pudo completar la accion.';
+                                bibAnadirInfo.textContent = t('noCompletada');
                             }
                         }
-                        avisar('No se pudo leer los datos (' + error.message +
-                            '). Ejecuta: IconManager.sh webui data');
+                        avisar(t('errorDatos', [error.message]));
                         return;
                     }
                     window.setTimeout(probar, 800);
@@ -279,8 +621,8 @@
                 var actual = dispositivoPorMac(dispositivo.mac);
                 if (actual) {
                     dispositivo = actual;
-                    modalTitulo.textContent = 'Icono para ' + (actual.host || macBonita(actual.mac)) +
-                        ' (' + macBonita(actual.mac) + ')';
+                    modalTitulo.textContent = t('iconoPara',
+                        [actual.host || macBonita(actual.mac), macBonita(actual.mac)]);
                 }
             }
             pintarGaleria(galeria);
@@ -395,8 +737,8 @@
                 '<td>' + esc(d.ip) + '</td>' +
                 '<td>' + esc(d.host) + '</td>' +
                 '<td class="im-col-estado">' + (d.icon
-                    ? '<span class="im-etiqueta im-ok">con icono</span>'
-                    : '<span class="im-etiqueta im-no">sin icono</span>') + '</td>' +
+                    ? '<span class="im-etiqueta im-ok">' + esc(t('conIcono')) + '</span>'
+                    : '<span class="im-etiqueta im-no">' + esc(t('sinIcono')) + '</span>') + '</td>' +
                 '</tr>'
             );
         }
@@ -404,10 +746,10 @@
         cuerpo.innerHTML = filas.join('');
         vacio.className = mostrados === 0 ? '' : 'im-oculto';
 
-        resumen.textContent = lista.length + ' dispositivos, ' + conIcono + ' con icono' +
-            (mostrados !== lista.length ? ' (mostrando ' + mostrados + ')' : '');
-        subtitulo.textContent = 'Datos de ' + (datos.generated || '?') +
-            ' - ' + (datos.icons ? datos.icons.length : 0) + ' iconos en la biblioteca';
+        resumen.textContent = t('resumen', [lista.length, conIcono]) +
+            (mostrados !== lista.length ? t('mostrando', [mostrados]) : '');
+        subtitulo.textContent = t('datosDe',
+            [datos.generated || '?', datos.icons ? datos.icons.length : 0]);
         avisar('');
     }
 
@@ -415,10 +757,11 @@
 
     function tarjeta(icono) {
         var cuantos = icono.count || 0;
-        var texto = cuantos === 0 ? '' : (cuantos === 1 ? '1 equipo' : cuantos + ' equipos');
+        var texto = cuantos === 0 ? '' :
+            (cuantos === 1 ? t('unEquipo') : t('nEquipos', [cuantos]));
 
         return '<div class="im-ficha" data-id="' + esc(icono.id) + '" title="' +
-            esc(texto || 'Sin equipos') + '">' +
+            esc(texto || t('sinEquipos')) + '">' +
             '<img alt="" src="' + esc(icono.data) + '" />' +
             '<div class="im-datos">' + texto + '</div>' +
             '</div>';
@@ -428,8 +771,8 @@
         var lista = (datos && datos.icons) || [];
 
         if (!lista.length) {
-            contenedor.innerHTML = '<p class="im-vacia">Todavia no hay ningun icono en la ' +
-                'biblioteca. Usa el boton de anadir para crear el primero.</p>';
+            contenedor.innerHTML = '<p class="im-vacia">' +
+                esc(t('bibliotecaVacia')) + '</p>';
             return;
         }
 
@@ -479,8 +822,8 @@
         campoArchivo.value = '';
         avisoModal = '';
 
-        modalTitulo.textContent = 'Icono para ' + (equipo.host || macBonita(equipo.mac)) +
-            ' (' + macBonita(equipo.mac) + ')';
+        modalTitulo.textContent = t('iconoPara',
+            [equipo.host || macBonita(equipo.mac), macBonita(equipo.mac)]);
         botonAceptar.disabled = true;
 
         pintarGaleria(galeria);
@@ -500,7 +843,8 @@
         var mac = dispositivo.mac;
         var suma = seleccion;
         cerrarModales();
-        enviar('start_IconManager_use_' + mac + '_' + suma, 'Aplicando el icono a ' + macBonita(mac));
+        enviar('start_IconManager_use_' + mac + '_' + suma, 'aplicando',
+            [macBonita(mac)]);
     }
 
     // --- modo biblioteca ----------------------------------------------------
@@ -549,16 +893,18 @@
         }
 
         bibUso.textContent = equipos.length === 0
-            ? 'Ningun equipo usa este icono'
-            : (equipos.length === 1 ? '1 equipo usa este icono'
-                : equipos.length + ' equipos usan este icono');
+            ? t('ningunEquipo')
+            : (equipos.length === 1
+                ? t('unEquipoUsa')
+                : t('nEquiposUsan', [equipos.length]));
 
         var html = ['<table class="im-bib-tabla">' +
             '<colgroup><col /><col class="im-bib-col-ip" /><col class="im-bib-col-mac" /></colgroup>' +
-            '<thead><tr><th>Equipo</th><th>IP</th><th>MAC</th></tr></thead><tbody>'];
+            '<thead><tr><th>' + esc(t('equipo')) + '</th><th>' + esc(t('ip')) +
+            '</th><th>' + esc(t('mac')) + '</th></tr></thead><tbody>'];
         for (var i = 0; i < equipos.length; i++) {
             html.push('<tr>' +
-                '<td class="im-bib-host">' + esc(equipos[i].host || '(sin nombre)') + '</td>' +
+                '<td class="im-bib-host">' + esc(equipos[i].host || t('sinNombre')) + '</td>' +
                 '<td class="im-bib-ip">' + esc(equipos[i].ip || '') + '</td>' +
                 '<td class="im-bib-mac">' + esc(macBonita(equipos[i].mac)) + '</td>' +
                 '</tr>');
@@ -590,20 +936,22 @@
         }
         var cuantos = equiposDeIcono(seleccion).length;
 
-        var texto = 'Eliminar este icono de la biblioteca?';
+        var texto = t('confirmarEliminar');
         if (cuantos > 0) {
-            texto += '\n\n' + cuantos + ' equipo(s) lo usan y se quedaran sin icono.';
+            texto += '\n\n' + (cuantos === 1
+                ? t('equipoSinIcono')
+                : t('equiposSinIcono', [cuantos]));
         }
         if (!window.confirm(texto)) {
             return;
         }
 
         var suma = seleccion;
-        bibInfo.textContent = 'Eliminando el icono de la biblioteca... esperando al router';
+        bibInfo.textContent = esperandoTexto('eliminandoBiblioteca');
         bibAnadirInfo.textContent = '';
-        avisoModal = 'Icono eliminado de la biblioteca.';
+        avisoModal = t('eliminadoBiblioteca');
         bloquearBiblioteca();
-        enviar('start_IconManager_forget_' + suma, 'Eliminando el icono de la biblioteca');
+        enviar('start_IconManager_forget_' + suma, 'eliminandoBiblioteca');
     }
 
     function sustituirBiblioteca() {
@@ -627,22 +975,30 @@
         var cuantos = equiposDeIcono(suma).length;
 
         leerImagen(archivo, function (datosNuevos) {
-            var texto = 'Sustituir la imagen de este icono?';
+            var texto = t('confirmarSustituir');
             if (cuantos > 0) {
-                texto += '\n\nSe cambiara tambien el icono de ' + cuantos + ' equipo(s).';
+                texto += '\n\n' + (cuantos === 1
+                    ? t('cambiarEquipo')
+                    : t('cambiarEquipos', [cuantos]));
             }
             if (!window.confirm(texto)) {
                 return;
             }
 
             document.form.custom_usericon.value = MAC_BIBLIOTECA + '>' + datosNuevos;
-            bibInfo.textContent = 'Sustituyendo el icono... esperando al router';
+            bibInfo.textContent = esperandoTexto('sustituyendo');
             bibAnadirInfo.textContent = '';
-            avisoModal = 'Icono sustituido en la biblioteca.';
+            avisoModal = t('sustituido');
             bloquearBiblioteca();
-            enviar('start_IconManager_replace_' + suma,
-                cuantos > 0 ? 'Sustituyendo el icono en ' + cuantos + ' equipo(s)'
-                    : 'Sustituyendo el icono');
+            var claveMsg = 'sustituyendo';
+            var valoresMsg = null;
+            if (cuantos === 1) {
+                claveMsg = 'sustituyendoUno';
+            } else if (cuantos > 1) {
+                claveMsg = 'sustituyendoEn';
+                valoresMsg = [cuantos];
+            }
+            enviar('start_IconManager_replace_' + suma, claveMsg, valoresMsg);
         }, bibInfo);
     }
 
@@ -660,7 +1016,7 @@
     function pintarCopias() {
         var info = (datos && datos.backup) || null;
         if (!info) {
-            copiasDir.textContent = '(sin datos)';
+            copiasDir.textContent = t('sinDatos');
             copiasModo.textContent = '';
             copiasLista.innerHTML = '';
             return;
@@ -670,11 +1026,11 @@
         var dirActual = String(info.dir || '').replace(/\/+$/, '');
         var dirFija = String(info.conf || '').replace(/\/+$/, '');
         if (info.auto) {
-            copiasModo.textContent = ' (ruta por defecto)';
+            copiasModo.textContent = t('rutaPorDefecto');
         } else if (dirFija && dirFija !== dirActual) {
-            copiasModo.textContent = ' (la carpeta fija no esta disponible; se usa esta)';
+            copiasModo.textContent = t('carpetaNoDisponible');
         } else {
-            copiasModo.textContent = ' (carpeta fija)';
+            copiasModo.textContent = t('carpetaFija');
         }
 
         var opciones = [];
@@ -685,32 +1041,35 @@
             if (m.dest === info.dir) {
                 actualEnLista = true;
             }
-            var etiqueta = (m.type === 'red' ? 'Red: ' : 'USB: ') + m.path;
+            var etiqueta = (m.type === 'red' ? t('red') : t('usb')) + m.path;
             opciones.push('<option value="' + esc(m.dest) + '">' + esc(etiqueta) + '</option>');
         }
         if (info.internal) {
             if (info.internal === info.dir) {
                 actualEnLista = true;
             }
-            opciones.push('<option value="' + esc(info.internal) + '">Carpeta interna del addon</option>');
+            opciones.push('<option value="' + esc(info.internal) + '">' +
+                esc(t('carpetaInterna')) + '</option>');
         }
         if (info.dir && !actualEnLista) {
-            opciones.unshift('<option value="' + esc(info.dir) + '">Carpeta actual: ' +
-                esc(info.dir) + '</option>');
+            opciones.unshift('<option value="' + esc(info.dir) + '">' +
+                esc(t('carpetaActualOpcion', [info.dir])) + '</option>');
         }
         copiasMontajes.innerHTML = opciones.join('');
         copiasMontajes.value = info.dir || '';
 
         var lista = info.files || [];
         if (!lista.length) {
-            copiasLista.innerHTML = '<p class="im-vacia">No hay copias guardadas.</p>';
+            copiasLista.innerHTML = '<p class="im-vacia">' +
+                esc(t('sinCopias')) + '</p>';
             return;
         }
 
         var html = ['<table class="im-bib-tabla">' +
             '<colgroup><col /><col class="im-copias-col-dir" /><col class="im-copias-col-size" />' +
             '<col class="im-copias-col-accion" /></colgroup>' +
-            '<thead><tr><th>Copia</th><th>Carpeta</th><th>Tamano</th><th></th></tr></thead><tbody>'];
+            '<thead><tr><th>' + esc(t('copia')) + '</th><th>' + esc(t('carpeta')) +
+            '</th><th>' + esc(t('tamano')) + '</th><th></th></tr></thead><tbody>'];
         for (var i = lista.length - 1; i >= 0; i--) {
             var f = lista[i];
             var dirF = f.dir || info.dir || '';
@@ -720,10 +1079,10 @@
                 '<td class="im-bib-ip">' + esc(tamanoBonito(f.size)) + '</td>' +
                 '<td><button type="button" class="im-boton im-copias-restaurar" data-name="' +
                 esc(f.name) + '" data-dir="' + esc(aHex(dirF)) + '" data-path="' + esc(dirF) +
-                '">Restaurar</button> ' +
+                '">' + esc(t('restaurar')) + '</button> ' +
                 '<button type="button" class="im-boton im-copias-eliminar" data-name="' +
                 esc(f.name) + '" data-dir="' + esc(aHex(dirF)) + '" data-path="' + esc(dirF) +
-                '">Eliminar</button></td>' +
+                '">' + esc(t('eliminar')) + '</button></td>' +
                 '</tr>');
         }
         html.push('</tbody></table>');
@@ -732,20 +1091,20 @@
 
     function crearCopia() {
         copiasPendiente = 'crear';
-        copiasInfo.textContent = 'Creando la copia...';
-        enviar('start_IconManager_backup', 'Creando copia de seguridad');
+        copiasInfo.textContent = t('creandoCopia');
+        enviar('start_IconManager_backup', 'creandoCopiaMsg');
     }
 
     function descargarCopiaPC() {
         copiasPendiente = 'descargar';
-        copiasInfo.textContent = 'Preparando la copia...';
-        enviar('start_IconManager_backupdownload', 'Preparando la copia para el PC');
+        copiasInfo.textContent = t('preparandoCopia');
+        enviar('start_IconManager_backupdownload', 'preparandoCopiaMsg');
     }
 
     function refrescarCopias() {
         copiasPendiente = 'refrescar';
-        copiasInfo.textContent = 'Actualizando la lista...';
-        enviar('start_IconManager_refresh', 'Actualizando la lista de copias');
+        copiasInfo.textContent = t('actualizandoLista');
+        enviar('start_IconManager_refresh', 'actualizandoListaMsg');
     }
 
     function seleccionarDestino(ruta) {
@@ -754,37 +1113,37 @@
         }
         destinoPendiente = ruta;
         copiasPendiente = 'destino';
-        copiasInfo.textContent = 'Guardando carpeta...';
-        enviar('start_IconManager_backupdirhex_' + aHex(ruta), 'Guardando la carpeta de copias');
+        copiasInfo.textContent = t('guardandoCarpeta');
+        enviar('start_IconManager_backupdirhex_' + aHex(ruta), 'guardandoCarpetaMsg');
     }
 
     function eliminarCopia(nombre, hexdir, dirTexto) {
         if (!nombre || !hexdir) {
             return;
         }
-        var texto = 'Eliminar esta copia de seguridad?\n\n' + nombreCopia(nombre) + '\n\n' +
-            'Se borra el archivo de la carpeta. Los iconos actuales no se tocan.';
+        var texto = t('confirmarEliminarCopia', [nombreCopia(nombre)]);
         if (!window.confirm(texto)) {
             return;
         }
         copiaPendiente = { nombre: nombre, dir: dirTexto || '' };
         copiasPendiente = 'eliminar';
-        copiasInfo.textContent = 'Eliminando la copia...';
-        enviar('start_IconManager_deletebackup_' + hexdir + '_' + nombre, 'Eliminando la copia de seguridad');
+        copiasInfo.textContent = t('eliminandoCopia');
+        enviar('start_IconManager_deletebackup_' + hexdir + '_' + nombre,
+            'eliminandoCopiaMsg');
     }
 
     function restaurarCopia(nombre, hexdir) {
         if (!nombre || !hexdir) {
             return;
         }
-        var texto = 'Restaurar esta copia?\n\n' + nombreCopia(nombre) + '\n\n' +
-            'Se sustituiran los iconos actuales y la biblioteca. Antes se guarda una copia del estado actual.';
+        var texto = t('confirmarRestaurar', [nombreCopia(nombre)]);
         if (!window.confirm(texto)) {
             return;
         }
         copiasPendiente = 'restaurar';
-        copiasInfo.textContent = 'Restaurando la copia...';
-        enviar('start_IconManager_restoreweb_' + hexdir + '_' + nombre, 'Restaurando la copia de seguridad');
+        copiasInfo.textContent = t('restaurandoCopia');
+        enviar('start_IconManager_restoreweb_' + hexdir + '_' + nombre,
+            'restaurandoCopiaMsg');
     }
 
     function atenderCopias() {
@@ -800,25 +1159,25 @@
         var info = (datos && datos.backup) || {};
 
         if (que === 'crear') {
-            copiasInfo.textContent = 'Copia creada en: ' + (info.dir || '?');
+            copiasInfo.textContent = t('copiaCreadaEn', [info.dir || '?']);
         } else if (que === 'refrescar') {
-            copiasInfo.textContent = 'Lista actualizada.';
+            copiasInfo.textContent = t('listaActualizada');
         } else if (que === 'descargar') {
             if (info.download && info.download.url) {
                 descargarArchivo(info.download.url, info.download.name);
-                copiasInfo.textContent = 'Descarga iniciada: ' + (info.download.name || 'copia') +
-                    '. Se guarda en la carpeta de descargas de tu navegador.';
+                copiasInfo.textContent = t('descargaIniciada',
+                    [info.download.name || t('copia')]);
             } else {
-                copiasInfo.textContent = 'No se pudo preparar la descarga.';
+                copiasInfo.textContent = t('descargaNo');
             }
         } else if (que === 'restaurar') {
-            copiasInfo.textContent = 'Copia restaurada.';
+            copiasInfo.textContent = t('copiaRestaurada');
         } else if (que === 'destino') {
             var guardada = String(info.conf || '').replace(/\/+$/, '');
             if (guardada && guardada === destinoPendiente) {
-                copiasInfo.textContent = 'Carpeta guardada: ' + (info.dir || guardada);
+                copiasInfo.textContent = t('carpetaGuardada', [info.dir || guardada]);
             } else {
-                copiasInfo.textContent = 'No se pudo guardar: comprueba que la carpeta esta montada y se puede escribir.';
+                copiasInfo.textContent = t('carpetaNoGuardada');
             }
         } else if (que === 'eliminar') {
             var queda = false;
@@ -832,7 +1191,7 @@
                     }
                 }
             }
-            copiasInfo.textContent = queda ? 'No se pudo eliminar la copia.' : 'Copia eliminada.';
+            copiasInfo.textContent = queda ? t('copiaNoEliminada') : t('copiaEliminada');
             copiaPendiente = null;
         }
     }
@@ -845,7 +1204,7 @@
         }
         if (!/^image\/(png|jpeg)$/i.test(archivo.type)) {
             if (destinoInfo) {
-                destinoInfo.textContent = 'Solo se aceptan PNG o JPEG.';
+                destinoInfo.textContent = t('soloPng');
             }
             return;
         }
@@ -869,7 +1228,7 @@
             };
             imagen.onerror = function () {
                 if (destinoInfo) {
-                    destinoInfo.textContent = 'No se pudo leer la imagen.';
+                    destinoInfo.textContent = t('noImagen');
                 }
             };
             imagen.src = evento.target.result;
@@ -897,7 +1256,7 @@
         var mac = dispositivo.mac;
         cerrarModales();
         enviar('start_IconManager_adopt_' + mac + '_' + nuevoBase,
-            'Subiendo el icono a ' + macBonita(mac));
+            'subiendoA', [macBonita(mac)]);
     }
 
     function previsualizarBiblioteca(archivo) {
@@ -922,10 +1281,10 @@
         bibDatos = '';
         bibArchivo.value = '';
         bibDescargaInfo.textContent = '';
-        bibAnadirInfo.textContent = 'Subiendo el icono a la biblioteca... esperando al router';
-        avisoModal = 'Icono anadido a la biblioteca.';
+        bibAnadirInfo.textContent = esperandoTexto('subiendoBiblioteca');
+        avisoModal = t('anadidoBiblioteca');
         bloquearBiblioteca();
-        enviar('start_IconManager_libraryadd_' + bibBase, 'Subiendo el icono a la biblioteca');
+        enviar('start_IconManager_libraryadd_' + bibBase, 'subiendoBiblioteca');
     }
 
     function descargar(datosNuevos, nombreArchivo, destinoInfo) {
@@ -938,7 +1297,7 @@
         enlace.download = nombreArchivo;
         document.body.appendChild(enlace);
         enlace.click();
-        destinoInfo.textContent = 'Descargado ' + nombreArchivo + '. Copialo a icons/ y pulsa Recargar.';
+        destinoInfo.textContent = t('descargado', [nombreArchivo]);
         window.setTimeout(function () {
             URL.revokeObjectURL(enlace.href);
             document.body.removeChild(enlace);
@@ -1056,14 +1415,13 @@
         if (bibliotecaOcupada) {
             return;
         }
-        if (!window.confirm('Copiar a la biblioteca los iconos que ya usan los equipos?\n\n' +
-            'Solo se anaden los que no esten ya; las imagenes repetidas no se duplican.')) {
+        if (!window.confirm(t('confirmarImportar'))) {
             return;
         }
-        bibAnadirInfo.textContent = 'Importando los iconos en uso... esperando al router';
-        avisoModal = 'Importacion terminada.';
+        bibAnadirInfo.textContent = esperandoTexto('importando');
+        avisoModal = t('importacionTerminada');
         bloquearBiblioteca();
-        enviar('start_IconManager_libraryimport', 'Importando los iconos en uso');
+        enviar('start_IconManager_libraryimport', 'importando');
     });
     bibArchivo.addEventListener('change', function () {
         previsualizarBiblioteca(bibArchivo.files && bibArchivo.files[0]);
@@ -1129,4 +1487,7 @@
     window.addEventListener('load', function () {
         window.setTimeout(iniciarAuto, 400);
     });
+
+    // Se aplica antes de que initial() de la pagina llame a imIniciar().
+    aplicarIdioma();
 }());
