@@ -40,9 +40,22 @@ md5_de() {
 
 json_valid() {
     [ -f "$1" ] || return 1
-    awk 'BEGIN { ok = 0 }
-         { if ($0 ~ /^[ \t]*\{.*\}[ \t]*$/) ok = 1 }
-         END { exit(ok ? 0 : 1) }' "$1"
+    # Comprueba que la estructura este equilibrada. No es un validador JSON
+    # completo, pero si detecta el fallo tipico al montar el fichero a mano:
+    # una llave o un corchete sin cerrar. Las cadenas se quitan antes de contar
+    # para no confundir sus caracteres con estructura.
+    awk 'BEGIN { nivel = 0; mal = 0; visto = 0 }
+         {
+             linea = $0
+             gsub(/"[^"]*"/, "", linea)
+             if (index(linea, "\"") > 0) mal = 1
+             abre = gsub(/\{/, "", linea) + gsub(/\[/, "", linea)
+             cierra = gsub(/\}/, "", linea) + gsub(/\]/, "", linea)
+             nivel += abre - cierra
+             if (nivel < 0) mal = 1
+             if (index($0, "{") > 0) visto = 1
+         }
+         END { exit ((visto && !mal && nivel == 0) ? 0 : 1) }' "$1"
 }
 
 # Imprime el valor de la clave, o nada si no existe.

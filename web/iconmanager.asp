@@ -75,6 +75,12 @@ function initial() {
     <p id="im-subtitulo" data-im="cargando">Cargando...</p>
     <p id="im-descripcion" data-im-html="descripcion">Pulsa en un dispositivo para elegir su icono. Los iconos se
     guardan en <span class="im-codigo">/jffs/usericon</span> y no se toca ni la nvram ni dnsmasq.</p>
+    <p id="im-version">
+      <span id="im-version-texto">IconManager</span>
+      <button type="button" class="im-enlace" id="im-version-buscar"
+        data-im="buscarActualizacion">Buscar actualizaciones</button>
+      <span id="im-version-info"></span>
+    </p>
   </div>
 
   <div class="im-panel">

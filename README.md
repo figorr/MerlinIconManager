@@ -13,9 +13,10 @@ working exactly as before if you remove it.
 > is a Windows app that does the same thing from your PC, with nothing installed
 > on the router.
 
-> **Status:** built and tested in a Docker lab that mimics Merlin 3004
-> (BusyBox, no bash, no jq, 63 MB JFFS). It has not been run on a real router
-> yet, so treat it as experimental. See [Limitations](#limitations).
+> **Status:** installed and used on an RT-AX88U with Merlin 3004.388.13_2, and
+> tested in a Docker lab that mimics Merlin 3004 (BusyBox, no bash, no jq,
+> 63 MB JFFS). Other models and firmware versions may differ. See
+> [Limitations](#limitations).
 
 The WebUI follows the router language: Spanish when the WebUI is set to `ES`,
 English for any other language. The code comments are in Spanish.
@@ -46,6 +47,9 @@ English for any other language. The code comments are in Spanish.
   changed since. Downloading to the PC is independent of the router mounts: it
   saves the `.tar.gz` in the browser's downloads folder. A NAS that is not
   mounted on the router will not appear in the destination list.
+- **Version and updates.** The page shows the installed version and can check
+  the GitHub releases for a newer one; if there is, the button installs it and
+  the page reloads. Nothing is downloaded until you press that button.
 
 ## Requirements
 
@@ -107,6 +111,23 @@ it, replace its image, or delete it. Replace keeps the devices: they switch to
 the new image in one go. Delete removes the icon from the library and from those
 devices, so they show up with no icon again. The library shows images, not
 names; the internal name still exists and comes from the uploaded file.
+
+## Updates
+
+The line under the description shows the installed version (`IconManager 0.9.11`)
+and a **Buscar actualizaciones** button. The check downloads the `IconManager.sh`
+bundle from the latest GitHub release, reads its version without running it and
+remembers the result; if it is newer, the button becomes **Actualizar a X**.
+Pressing it asks for confirmation and installs that bundle in the background:
+the page reloads by itself when the new version answers, and icons and backups
+are not touched. The check needs internet access from the router (curl or
+wget); nothing is downloaded unless you press the button. From the command
+line:
+
+```sh
+/jffs/addons/IconManager.d/IconManager.sh update check
+/jffs/addons/IconManager.d/IconManager.sh update apply
+```
 
 ## Commands
 
@@ -192,11 +213,12 @@ That removes the hooks, the page and the addon. **Your icons stay** in
 
 ## Limitations
 
-- **Not tested on real hardware yet.** The part that needs confirmation is that
-  `start_apply.htm` forwards `custom_usericon` from a third-party page.
 - The WebUI only knows the devices that are in the DHCP list
   (`/jffs/addons/YazDHCP.d/DHCP_clients`, i.e. YazDHCP). Without that file the
   list is empty, though assigning icons by MAC from the command line works.
+- The update check relies on the `IconManager.sh` asset of the latest GitHub
+  release and on the router being able to reach GitHub. Nothing is downloaded
+  unless you press the button.
 - Icons are 85x85 PNG. JPEGs uploaded through the stock WebUI are read fine but
   the addon always writes PNG.
 - `webui mount` binds files into `/www`, so a reboot clears them until

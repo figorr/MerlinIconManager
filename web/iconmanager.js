@@ -22,6 +22,9 @@
     var aviso = document.getElementById('im-aviso');
     var vacio = document.getElementById('im-vacio');
     var subtitulo = document.getElementById('im-subtitulo');
+    var versionTexto = document.getElementById('im-version-texto');
+    var versionBoton = document.getElementById('im-version-buscar');
+    var versionInfo = document.getElementById('im-version-info');
 
     var modal = document.getElementById('im-modal');
     var modalTitulo = document.getElementById('im-modal-titulo');
@@ -60,6 +63,10 @@
     var avisoModal = '';
     var ultimoTexto = null;
     var sondeoId = 0;
+    var comprobandoVersion = false;
+    var actualizandoA = '';
+    var falloVersion = '';
+    var recargaPedida = false;
 
     // --- idioma -------------------------------------------------------------
 
@@ -201,7 +208,22 @@
             confirmarImportar: 'Copiar a la biblioteca los iconos que ya usan los equipos?' +
                 '\n\nSolo se anaden los que no esten ya; las imagenes repetidas no se duplican.',
             importando: 'Importando los iconos en uso',
-            importacionTerminada: 'Importacion terminada.'
+            importacionTerminada: 'Importacion terminada.',
+            buscarActualizacion: 'Buscar actualizaciones',
+            comprobandoVersion: 'Comprobando si hay versiones nuevas',
+            versionAlDia: 'Es la ultima version (comprobado {0}).',
+            actualizarA: 'Actualizar a {0}',
+            actualizandoVersion: 'Actualizando a {0}',
+            actualizandoAviso: 'La pagina se recargara sola al terminar. No cierres esta ' +
+                'pestana.',
+            actualizacionFallida: 'No se pudo actualizar. Comprueba la conexion del router e ' +
+                'intentalo otra vez.',
+            noComprobarVersion: 'No se pudo comprobar. Revisa la conexion a internet del ' +
+                'router.',
+            confirmarActualizar: 'Actualizar IconManager a la version {0}?\n\nSe instala ' +
+                'la version publicada en el repositorio y la pagina se recargara sola al ' +
+                'terminar. Los iconos y las copias de seguridad no se tocan.',
+            recargandoPagina: 'Version {0} instalada. Recargando la pagina...'
         },
         en: {
             // Textos fijos de la pagina (atributos data-im del ASP).
@@ -336,7 +358,21 @@
             confirmarImportar: 'Copy the icons already used by devices into the library?' +
                 '\n\nOnly missing ones are added; repeated images are not duplicated.',
             importando: 'Importing icons in use',
-            importacionTerminada: 'Import finished.'
+            importacionTerminada: 'Import finished.',
+            buscarActualizacion: 'Check for updates',
+            comprobandoVersion: 'Checking for updates',
+            versionAlDia: 'You have the latest version (checked {0}).',
+            actualizarA: 'Update to {0}',
+            actualizandoVersion: 'Updating to {0}',
+            actualizandoAviso: 'The page reloads by itself when it finishes. Do not close ' +
+                'this tab.',
+            actualizacionFallida: 'The update failed. Check the router connection and try ' +
+                'again.',
+            noComprobarVersion: 'Could not check. Check the router internet connection.',
+            confirmarActualizar: 'Update IconManager to version {0}?\n\nThe version ' +
+                'published in the repository is installed and the page reloads by itself ' +
+                'when it finishes. Icons and backups are not touched.',
+            recargandoPagina: 'Version {0} installed. Reloading the page...'
         }
     };
     var IDIOMA = 'en';
@@ -504,6 +540,131 @@
         return '/user/iconmanager/iconmanager.json?t=' + Date.now();
     }
 
+    // --- version ------------------------------------------------------------
+
+    // Devuelve true si "nueva" es posterior a "actual" (0.10.0 > 0.9.10).
+    function versionMayor(nueva, actual) {
+        var a = String(nueva || '').replace(/^[vV]/, '').split('.');
+        var b = String(actual || '').replace(/^[vV]/, '').split('.');
+        var n = Math.max(a.length, b.length);
+        for (var i = 0; i < n; i++) {
+            var x = parseInt(a[i], 10) || 0;
+            var y = parseInt(b[i], 10) || 0;
+            if (x > y) {
+                return true;
+            }
+            if (x < y) {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    // La version instalada sale del JSON (datos.version) y el resultado de la
+    // ultima comprobacion de datos.update. "agotado" es el sondeo que termino
+    // sin noticias del router.
+    function pintarVersion(agotado) {
+        var actual = (datos && datos.version) || '';
+        var info = datos && datos.update;
+
+        versionTexto.textContent = actual ? 'IconManager ' + actual : 'IconManager';
+        versionBoton.className = 'im-enlace';
+        versionInfo.className = '';
+        versionBoton.disabled = false;
+        versionInfo.textContent = '';
+
+        if (actualizandoA) {
+            versionBoton.disabled = true;
+            versionBoton.textContent = t('actualizandoVersion', [actualizandoA]);
+            if (actual === actualizandoA) {
+                versionInfo.textContent = t('recargandoPagina', [actualizandoA]);
+                if (!recargaPedida) {
+                    recargaPedida = true;
+                    window.setTimeout(function () {
+                        window.location.reload();
+                    }, 1500);
+                }
+                return;
+            }
+            versionInfo.textContent = t('actualizandoAviso');
+            if (agotado) {
+                actualizandoA = '';
+                versionBoton.disabled = false;
+                versionBoton.textContent = t('buscarActualizacion');
+                versionInfo.className = 'im-aviso';
+                versionInfo.textContent = t('actualizacionFallida');
+            }
+            return;
+        }
+
+        if (comprobandoVersion) {
+            versionBoton.disabled = true;
+            versionBoton.textContent = t('comprobandoVersion');
+            if (agotado) {
+                comprobandoVersion = false;
+                versionBoton.disabled = false;
+                versionBoton.textContent = t('buscarActualizacion');
+                versionInfo.className = 'im-aviso';
+                versionInfo.textContent = t('noComprobarVersion');
+            }
+            return;
+        }
+
+        if (falloVersion) {
+            versionBoton.textContent = t('buscarActualizacion');
+            versionInfo.className = 'im-aviso';
+            versionInfo.textContent = t(falloVersion);
+            return;
+        }
+
+        if (!info) {
+            versionBoton.textContent = t('buscarActualizacion');
+            return;
+        }
+        if (info.ok && info.latest && versionMayor(info.latest, actual)) {
+            versionBoton.className = 'im-enlace im-destacado';
+            versionBoton.textContent = t('actualizarA', [info.latest]);
+            return;
+        }
+        versionBoton.textContent = t('buscarActualizacion');
+        if (info.ok) {
+            versionInfo.textContent = t('versionAlDia', [info.checked || '?']);
+        } else {
+            versionInfo.className = 'im-aviso';
+            versionInfo.textContent = t('noComprobarVersion');
+        }
+    }
+
+    function comprobarVersion() {
+        if (versionBoton.disabled || actualizandoA) {
+            return;
+        }
+        var actual = (datos && datos.version) || '';
+        var info = datos && datos.update;
+
+        if (info && info.ok && info.latest && versionMayor(info.latest, actual)) {
+            if (!window.confirm(t('confirmarActualizar', [info.latest]))) {
+                return;
+            }
+            actualizandoA = info.latest;
+            falloVersion = '';
+            versionBoton.disabled = true;
+            versionBoton.textContent = t('actualizandoVersion', [info.latest]);
+            versionInfo.className = '';
+            versionInfo.textContent = t('actualizandoAviso');
+            enviar('start_IconManager_updateapply', 'actualizandoVersion', [info.latest]);
+            return;
+        }
+
+        comprobandoVersion = true;
+        falloVersion = '';
+        versionBoton.disabled = true;
+        versionBoton.textContent = t('comprobandoVersion');
+        versionInfo.className = '';
+        versionInfo.textContent = '';
+        enviar('start_IconManager_updatecheck', 'comprobandoVersion');
+    }
+
     // --- datos --------------------------------------------------------------
 
     function cargar() {
@@ -533,7 +694,8 @@
     }
 
     // Tras una accion el motor tarda en regenerar iconmanager.json: se sondea
-    // hasta que el contenido cambie y entonces se repinta todo.
+    // hasta que el contenido cambie y entonces se repinta todo. Al actualizar
+    // se espera ademas a que el JSON anuncie la version nueva.
     function esperarYRecargar() {
         if (window.IM_DATOS) {
             return;
@@ -541,7 +703,35 @@
         var mio = ++sondeoId;
         var base = ultimoTexto;
         var intentos = 0;
-        var max = 30;
+        var max = (actualizandoA || comprobandoVersion) ? 75 : 30;
+
+        function agotado() {
+            if (actualizandoA) {
+                actualizandoA = '';
+                falloVersion = 'actualizacionFallida';
+            } else if (comprobandoVersion) {
+                comprobandoVersion = false;
+                falloVersion = 'noComprobarVersion';
+            }
+        }
+
+        function fallo(mensaje) {
+            agotado();
+            ocultarCarga();
+            desbloquearBiblioteca();
+            if (datos) {
+                trasCargar();
+            }
+            if (bibModal.className.indexOf('im-modal-oculto') < 0) {
+                if (bibAcciones.className.indexOf('im-oculto') < 0) {
+                    bibInfo.textContent = t('noCompletada');
+                } else {
+                    bibAnadirInfo.textContent = t('noCompletada');
+                }
+            }
+            pintarVersion(true);
+            avisar(mensaje);
+        }
 
         function probar() {
             if (mio !== sondeoId) {
@@ -558,24 +748,41 @@
                     if (mio !== sondeoId) {
                         return;
                     }
-                    if (base === null || texto !== base || intentos >= max) {
-                        var nuevo;
-                        try {
-                            nuevo = JSON.parse(texto);
-                        } catch (e) {
-                            intentos++;
-                            if (intentos >= max) {
-                                throw e;
-                            }
-                            window.setTimeout(probar, 800);
+                    var nuevo;
+                    try {
+                        nuevo = JSON.parse(texto);
+                    } catch (e) {
+                        intentos++;
+                        if (intentos >= max) {
+                            fallo(t('errorDatos', [e.message]));
                             return;
                         }
+                        window.setTimeout(probar, 800);
+                        return;
+                    }
+
+                    var listo = base === null || texto !== base;
+                    if (actualizandoA && nuevo.version !== actualizandoA) {
+                        listo = false;
+                    }
+                    if (listo) {
                         ultimoTexto = texto;
                         datos = nuevo;
+                        comprobandoVersion = false;
+                        falloVersion = '';
                         trasCargar();
                         return;
                     }
+
                     intentos++;
+                    if (intentos >= max) {
+                        agotado();
+                        ultimoTexto = texto;
+                        datos = nuevo;
+                        trasCargar();
+                        pintarVersion(true);
+                        return;
+                    }
                     window.setTimeout(probar, 800);
                 })
                 .catch(function (error) {
@@ -584,16 +791,7 @@
                     }
                     intentos++;
                     if (intentos >= max) {
-                        ocultarCarga();
-                        desbloquearBiblioteca();
-                        if (bibModal.className.indexOf('im-modal-oculto') < 0) {
-                            if (bibAcciones.className.indexOf('im-oculto') < 0) {
-                                bibInfo.textContent = t('noCompletada');
-                            } else {
-                                bibAnadirInfo.textContent = t('noCompletada');
-                            }
-                        }
-                        avisar(t('errorDatos', [error.message]));
+                        fallo(t('errorDatos', [error.message]));
                         return;
                     }
                     window.setTimeout(probar, 800);
@@ -750,6 +948,7 @@
             (mostrados !== lista.length ? t('mostrando', [mostrados]) : '');
         subtitulo.textContent = t('datosDe',
             [datos.generated || '?', datos.icons ? datos.icons.length : 0]);
+        pintarVersion();
         avisar('');
     }
 
@@ -1465,6 +1664,7 @@
     cuadroBuscar.addEventListener('input', function () { if (datos) { pintar(); } });
     cuadroFiltro.addEventListener('change', function () { if (datos) { pintar(); } });
     document.getElementById('im-recargar').addEventListener('click', cargar);
+    versionBoton.addEventListener('click', comprobarVersion);
 
     var marcoOculto = document.getElementById('hidden_frame');
     if (marcoOculto) {

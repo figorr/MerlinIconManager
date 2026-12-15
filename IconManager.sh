@@ -32,7 +32,7 @@
 # -----------------------------------------------------------------------------
 set -u
 
-IM_VERSION='0.9.10'
+IM_VERSION='0.9.11'
 IM_ROOT=${IM_ROOT:-/jffs}
 ICON_DIR=${ICON_DIR:-$IM_ROOT/usericon}
 IM_KEEP=${IM_KEEP:-1}
@@ -49,6 +49,12 @@ ASSIGN_JSON="$ADDON_DIR/assignments.json"
 ICONS_DIR=${ICONS_DIR:-$ADDON_DIR/icons}
 ICONS_INDEX="$ICONS_DIR/index.json"
 DHCP_CSV=${DHCP_CSV:-$IM_ROOT/addons/YazDHCP.d/DHCP_clients}
+
+# Actualizaciones: el paquete de la ultima release es IconManager.sh (todo en uno).
+UPDATE_STATE="$ADDON_DIR/update.json"
+UPDATE_BUNDLE=/tmp/iconmanager-update.sh
+IM_REPO=${IM_REPO:-figorr/MerlinIconManager}
+IM_UPDATE_URL=${IM_UPDATE_URL:-https://github.com/$IM_REPO/releases/latest/download/IconManager.sh}
 
 # WebUI: en el router es /www; en el laboratorio se puede apuntar a otra raiz.
 WEB_ROOT=${WEB_ROOT:-/www}
@@ -748,6 +754,12 @@ cmd_service_event() {
                     ;;
                 refresh|webuidata)
                     : # sin accion: al final del evento se regenera el JSON
+                    ;;
+                updatecheck)
+                    cmd_update_check >/dev/null 2>&1 || true
+                    ;;
+                updateapply)
+                    cmd_update_apply
                     ;;
                 backupdirhex_*)
                     hex=${resto#backupdirhex_}
@@ -1789,7 +1801,16 @@ cmd_webui_data() {
                 mpri=0
             done
         fi
-        printf ']}}\n'
+        printf ']}'
+
+        # Resultado de la ultima comprobacion de version (update.json).
+        printf ',"update":'
+        if [ -f "$UPDATE_STATE" ] && json_valid "$UPDATE_STATE"; then
+            cat "$UPDATE_STATE"
+        else
+            printf 'null'
+        fi
+        printf '}\n'
     } > "$tmp"
 
     if ! json_valid "$tmp"; then
@@ -1799,6 +1820,124 @@ cmd_webui_data() {
 
     mv "$tmp" "$salida"
     rm -f "$mapa_iconos" "$usos_iconos"
+}
+
+# --- actualizaciones ---------------------------------------------------------
+
+descargar_a() {
+    url=$1
+    destino=$2
+    rm -f "$destino"
+    if which curl >/dev/null 2>&1; then
+        curl -fsSL --connect-timeout 10 --max-time 50 "$url" -o "$destino" 2>/dev/null && \
+            [ -s "$destino" ] && return 0
+    fi
+    if which wget >/dev/null 2>&1; then
+        wget -q -T 50 -O "$destino" "$url" 2>/dev/null && [ -s "$destino" ] && return 0
+    fi
+    rm -f "$destino"
+    return 1
+}
+
+# Devuelve 0 si A es una version mas nueva que B (0.10.0 > 0.9.10).
+version_mayor() {
+    awk -v a="$1" -v b="$2" 'BEGIN {
+        gsub(/^[vV]/, "", a)
+        gsub(/^[vV]/, "", b)
+        na = split(a, x, ".")
+        nb = split(b, y, ".")
+        n = (na > nb ? na : nb)
+        for (i = 1; i <= n; i++) {
+            xa = (i <= na ? x[i] + 0 : 0)
+            xb = (i <= nb ? y[i] + 0 : 0)
+            if (xa > xb) exit 0
+            if (xa < xb) exit 1
+        }
+        exit 1
+    }'
+}
+
+# Lee IM_VERSION del paquete descargado, sin ejecutarlo.
+leer_version_paquete() {
+    [ -s "$1" ] || return 1
+    grep -q '^#!/bin/sh' "$1" 2>/dev/null || return 1
+    grep -q 'IconManager' "$1" 2>/dev/null || return 1
+    v=$(sed -n "s/^IM_VERSION='\([^']*\)'/\1/p" "$1" | head -n 1)
+    case "$v" in
+        ''|*[!0-9.]*) return 1 ;;
+    esac
+    printf '%s\n' "$v"
+}
+
+# Descarga el paquete de la ultima release y deja el resultado en update.json.
+# La pagina lo lee dentro de iconmanager.json para ensenar si hay version nueva.
+cmd_update_check() {
+    mkdir -p "$ADDON_DIR" 2>/dev/null || morir "no se puede escribir en $ADDON_DIR"
+
+    latest=''
+    ok='false'
+    if descargar_a "$IM_UPDATE_URL" "$UPDATE_BUNDLE"; then
+        latest=$(leer_version_paquete "$UPDATE_BUNDLE") || latest=''
+        if [ -n "$latest" ]; then
+            ok='true'
+        else
+            rm -f "$UPDATE_BUNDLE"
+        fi
+    fi
+
+    tmp="$UPDATE_STATE.tmp.$$"
+    printf '{"checked":"%s","current":"%s","ok":%s,"latest":"%s"}\n' \
+        "$(date '+%Y-%m-%d %H:%M:%S')" "$IM_VERSION" "$ok" "$latest" > "$tmp" || \
+        { rm -f "$tmp"; morir "no se puede guardar el estado de la actualizacion"; }
+    mv -f "$tmp" "$UPDATE_STATE" || \
+        morir "no se puede guardar el estado de la actualizacion"
+
+    if [ "$ok" = 'true' ]; then
+        if version_mayor "$latest" "$IM_VERSION"; then
+            log "Version nueva disponible: $latest (instalada: $IM_VERSION)"
+        else
+            log "Ultima version: $IM_VERSION"
+        fi
+        return 0
+    fi
+
+    err "no se pudo comprobar la ultima version (revisa la conexion del router)"
+    return 1
+}
+
+# Instala el paquete ya descargado. Va en segundo plano porque el paquete
+# sobrescribe este mismo script: el proceso del evento no puede seguir leyendolo.
+cmd_update_apply() {
+    comprobar_instalado
+
+    latest=''
+    if [ -s "$UPDATE_BUNDLE" ]; then
+        latest=$(leer_version_paquete "$UPDATE_BUNDLE") || latest=''
+    fi
+    if [ -z "$latest" ]; then
+        cmd_update_check >/dev/null 2>&1 || true
+        latest=$(leer_version_paquete "$UPDATE_BUNDLE") || latest=''
+    fi
+    [ -n "$latest" ] || morir "no hay un paquete de actualizacion descargado"
+    version_mayor "$latest" "$IM_VERSION" || \
+        morir "la version instalada ($IM_VERSION) ya es la ultima ($latest)"
+
+    log "Actualizando a $latest (registro: $ADDON_DIR/update.log)"
+    ( sleep 2; sh "$UPDATE_BUNDLE" ) </dev/null >"$ADDON_DIR/update.log" 2>&1 &
+}
+
+cmd_update() {
+    sub=${1:-check}
+    [ $# -ge 1 ] && shift
+
+    case "$sub" in
+        check) cmd_update_check ;;
+        apply) cmd_update_apply "$@" ;;
+        *)
+            err "update: suborden desconocida: $sub (check|apply)"
+            return 1
+            ;;
+    esac
 }
 
 cmd_webui_mount() {
@@ -1939,6 +2078,8 @@ Uso: IconManager.sh <orden> [argumentos]
   backup [carpeta]        copia usericon+biblioteca (1 copia por defecto)
   restore <tar.gz>        restaura una copia (hace otra antes de tocar nada)
   backupdir [carpeta|auto] muestra o fija donde se guardan las copias
+  update check            comprueba si hay una version nueva
+  update apply            instala la version nueva ya comprobada
   list                    lista los iconos actuales
   set <MAC> <png>         escribe ya el icono de una MAC
   del <MAC>               quita el icono de una MAC
@@ -1979,6 +2120,7 @@ case "$orden" in
     verify)        comprobar_instalado; iconctl verify ;;
     backup)        cmd_backup "$@" ;;
     backupdir)     cmd_backupdir "$@" ;;
+    update)        cmd_update "$@" ;;
     restore)       cmd_restore "$@" ;;
     list)          comprobar_instalado; iconctl list ;;
     set)           comprobar_instalado; iconctl set "$@" ;;
