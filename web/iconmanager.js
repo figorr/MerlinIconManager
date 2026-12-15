@@ -67,6 +67,7 @@
     var actualizandoA = '';
     var falloVersion = '';
     var recargaPedida = false;
+    var paginaOcupada = false;
 
     // --- idioma -------------------------------------------------------------
 
@@ -589,6 +590,7 @@
             versionInfo.textContent = t('actualizandoAviso');
             if (agotado) {
                 actualizandoA = '';
+                desbloquearPagina();
                 versionBoton.disabled = false;
                 versionBoton.textContent = t('buscarActualizacion');
                 versionInfo.className = 'im-aviso';
@@ -648,6 +650,7 @@
             }
             actualizandoA = info.latest;
             falloVersion = '';
+            bloquearPagina();
             versionBoton.disabled = true;
             versionBoton.textContent = t('actualizandoVersion', [info.latest]);
             versionInfo.className = '';
@@ -663,6 +666,27 @@
         versionInfo.className = '';
         versionInfo.textContent = '';
         enviar('start_IconManager_updatecheck', 'comprobandoVersion');
+    }
+
+    // Durante la actualizacion el paquete reemplaza la pagina y los datos: se
+    // bloquea el resto para que no se lancen acciones a medias. Se libera si
+    // la actualizacion falla o el sondeo se agota.
+    function bloquearPagina() {
+        paginaOcupada = true;
+        document.getElementById('im-biblioteca').disabled = true;
+        document.getElementById('im-recargar').disabled = true;
+        cuadroBuscar.disabled = true;
+        cuadroFiltro.disabled = true;
+        document.getElementById('im-tabla').className = 'im-bloqueada';
+    }
+
+    function desbloquearPagina() {
+        paginaOcupada = false;
+        document.getElementById('im-biblioteca').disabled = false;
+        document.getElementById('im-recargar').disabled = false;
+        cuadroBuscar.disabled = false;
+        cuadroFiltro.disabled = false;
+        document.getElementById('im-tabla').className = '';
     }
 
     // --- datos --------------------------------------------------------------
@@ -703,7 +727,7 @@
         var mio = ++sondeoId;
         var base = ultimoTexto;
         var intentos = 0;
-        var max = (actualizandoA || comprobandoVersion) ? 75 : 30;
+        var max = actualizandoA ? 45 : (comprobandoVersion ? 75 : 30);
 
         function agotado() {
             if (actualizandoA) {
@@ -717,6 +741,7 @@
 
         function fallo(mensaje) {
             agotado();
+            desbloquearPagina();
             ocultarCarga();
             desbloquearBiblioteca();
             if (datos) {
@@ -1049,6 +1074,9 @@
     // --- modo biblioteca ----------------------------------------------------
 
     function abrirBiblioteca() {
+        if (paginaOcupada) {
+            return;
+        }
         modo = 'biblioteca';
         dispositivo = null;
         seleccion = '';
@@ -1518,6 +1546,9 @@
     // --- eventos ------------------------------------------------------------
 
     cuerpo.addEventListener('click', function (evento) {
+        if (paginaOcupada) {
+            return;
+        }
         var fila = evento.target;
         while (fila && fila.tagName !== 'TR') {
             fila = fila.parentNode;
@@ -1663,7 +1694,11 @@
 
     cuadroBuscar.addEventListener('input', function () { if (datos) { pintar(); } });
     cuadroFiltro.addEventListener('change', function () { if (datos) { pintar(); } });
-    document.getElementById('im-recargar').addEventListener('click', cargar);
+    document.getElementById('im-recargar').addEventListener('click', function () {
+        if (!paginaOcupada) {
+            cargar();
+        }
+    });
     versionBoton.addEventListener('click', comprobarVersion);
 
     var marcoOculto = document.getElementById('hidden_frame');

@@ -114,15 +114,16 @@ names; the internal name still exists and comes from the uploaded file.
 
 ## Updates
 
-The line under the description shows the installed version (`IconManager 0.9.11`)
-and a **Buscar actualizaciones** button. The check downloads the `IconManager.sh`
+The line under the description shows the installed version and a
+**Buscar actualizaciones** button. The check downloads the `IconManager.sh`
 bundle from the latest GitHub release, reads its version without running it and
 remembers the result; if it is newer, the button becomes **Actualizar a X**.
 Pressing it asks for confirmation and installs that bundle in the background:
 the page reloads by itself when the new version answers, and icons and backups
-are not touched. The check needs internet access from the router (curl or
-wget); nothing is downloaded unless you press the button. From the command
-line:
+are not touched. While it updates, the device list and the library button are
+disabled so no action starts halfway. The check needs internet access from the
+router (curl or wget); nothing is downloaded unless you press the button. From
+the command line:
 
 ```sh
 /jffs/addons/IconManager.d/IconManager.sh update check

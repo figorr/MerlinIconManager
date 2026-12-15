@@ -397,6 +397,16 @@
 
 .im-fila { cursor: pointer; }
 
+#im-tabla.im-bloqueada {
+    opacity: 0.55;
+    pointer-events: none;
+}
+
+#im-buscar:disabled,
+#im-filtro:disabled {
+    opacity: 0.55;
+}
+
 .im-aviso { color: #fc0; margin-left: 10px; }
 
 .im-col-estado { width: 110px; }
