@@ -58,6 +58,8 @@
     var destinoPendiente = '';
     var copiaPendiente = null;
     var avisoModal = '';
+    var ultimoTexto = null;
+    var sondeoId = 0;
 
     // --- utilidades ---------------------------------------------------------
 
@@ -151,10 +153,11 @@
         document.form.current_page.value = '';
         document.form.submit();
         avisar(mensaje + '... esperando al router');
-        window.setTimeout(function () {
-            ocultarCarga();
-            cargar();
-        }, 3000);
+        esperarYRecargar();
+    }
+
+    function urlDatos() {
+        return '/user/iconmanager/iconmanager.json?t=' + Date.now();
     }
 
     // --- datos --------------------------------------------------------------
@@ -168,21 +171,86 @@
             return;
         }
 
-        fetch('/user/iconmanager/iconmanager.json?t=' + Date.now(), { cache: 'no-store' })
+        fetch(urlDatos(), { cache: 'no-store' })
             .then(function (respuesta) {
                 if (!respuesta.ok) {
                     throw new Error('HTTP ' + respuesta.status);
                 }
-                return respuesta.json();
+                return respuesta.text();
             })
-            .then(function (json) {
-                datos = json;
+            .then(function (texto) {
+                ultimoTexto = texto;
+                datos = JSON.parse(texto);
                 trasCargar();
             })
             .catch(function (error) {
                 avisar('No se pudo leer los datos (' + error.message +
                     '). Ejecuta: IconManager.sh webui data');
             });
+    }
+
+    // Tras una accion el motor tarda en regenerar iconmanager.json: se sondea
+    // hasta que el contenido cambie y entonces se repinta todo.
+    function esperarYRecargar() {
+        if (window.IM_DATOS) {
+            return;
+        }
+        var mio = ++sondeoId;
+        var base = ultimoTexto;
+        var intentos = 0;
+        var max = 30;
+
+        function probar() {
+            if (mio !== sondeoId) {
+                return;
+            }
+            fetch(urlDatos(), { cache: 'no-store' })
+                .then(function (respuesta) {
+                    if (!respuesta.ok) {
+                        throw new Error('HTTP ' + respuesta.status);
+                    }
+                    return respuesta.text();
+                })
+                .then(function (texto) {
+                    if (mio !== sondeoId) {
+                        return;
+                    }
+                    if (base === null || texto !== base || intentos >= max) {
+                        var nuevo;
+                        try {
+                            nuevo = JSON.parse(texto);
+                        } catch (e) {
+                            intentos++;
+                            if (intentos >= max) {
+                                throw e;
+                            }
+                            window.setTimeout(probar, 800);
+                            return;
+                        }
+                        ultimoTexto = texto;
+                        datos = nuevo;
+                        trasCargar();
+                        return;
+                    }
+                    intentos++;
+                    window.setTimeout(probar, 800);
+                })
+                .catch(function (error) {
+                    if (mio !== sondeoId) {
+                        return;
+                    }
+                    intentos++;
+                    if (intentos >= max) {
+                        ocultarCarga();
+                        avisar('No se pudo leer los datos (' + error.message +
+                            '). Ejecuta: IconManager.sh webui data');
+                        return;
+                    }
+                    window.setTimeout(probar, 800);
+                });
+        }
+
+        window.setTimeout(probar, 500);
     }
 
     function dispositivoPorMac(mac) {
