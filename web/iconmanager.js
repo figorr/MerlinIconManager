@@ -242,6 +242,14 @@
                     intentos++;
                     if (intentos >= max) {
                         ocultarCarga();
+                        desbloquearBiblioteca();
+                        if (bibModal.className.indexOf('im-modal-oculto') < 0) {
+                            if (bibAcciones.className.indexOf('im-oculto') < 0) {
+                                bibInfo.textContent = 'No se pudo completar la accion.';
+                            } else {
+                                bibAnadirInfo.textContent = 'No se pudo completar la accion.';
+                            }
+                        }
                         avisar('No se pudo leer los datos (' + error.message +
                             '). Ejecuta: IconManager.sh webui data');
                         return;
@@ -308,8 +316,32 @@
         }
     }
 
+    var bibliotecaOcupada = false;
+    var BOTONES_BIBLIOTECA = ['im-bib-eliminar', 'im-bib-sustituir', 'im-bib-anadir', 'im-bib-importar', 'im-bib-subir'];
+
+    function bloquearBiblioteca() {
+        bibliotecaOcupada = true;
+        for (var i = 0; i < BOTONES_BIBLIOTECA.length; i++) {
+            var b = document.getElementById(BOTONES_BIBLIOTECA[i]);
+            if (b) {
+                b.disabled = true;
+            }
+        }
+    }
+
+    function desbloquearBiblioteca() {
+        bibliotecaOcupada = false;
+        for (var i = 0; i < BOTONES_BIBLIOTECA.length; i++) {
+            var b = document.getElementById(BOTONES_BIBLIOTECA[i]);
+            if (b) {
+                b.disabled = false;
+            }
+        }
+    }
+
     function trasCargar() {
         ocultarCarga();
+        desbloquearBiblioteca();
         pintar();
         refrescarModalAbierto();
         atenderCopias();
@@ -553,7 +585,7 @@
     }
 
     function eliminarBiblioteca() {
-        if (!seleccion) {
+        if (!seleccion || bibliotecaOcupada) {
             return;
         }
         var cuantos = equiposDeIcono(seleccion).length;
@@ -567,17 +599,15 @@
         }
 
         var suma = seleccion;
-        seleccion = '';
-        bibAcciones.className = 'im-bib-acciones im-oculto';
-        bibEquipos.innerHTML = '';
-        bibInfo.textContent = '';
+        bibInfo.textContent = 'Eliminando el icono de la biblioteca... esperando al router';
         bibAnadirInfo.textContent = '';
         avisoModal = 'Icono eliminado de la biblioteca.';
+        bloquearBiblioteca();
         enviar('start_IconManager_forget_' + suma, 'Eliminando el icono de la biblioteca');
     }
 
     function sustituirBiblioteca() {
-        if (!seleccion) {
+        if (!seleccion || bibliotecaOcupada) {
             return;
         }
         bibSustituirArchivo.value = '';
@@ -585,6 +615,9 @@
     }
 
     function alElegirSustituto() {
+        if (bibliotecaOcupada) {
+            return;
+        }
         var archivo = bibSustituirArchivo.files && bibSustituirArchivo.files[0];
         if (!archivo || !seleccion) {
             return;
@@ -603,12 +636,10 @@
             }
 
             document.form.custom_usericon.value = MAC_BIBLIOTECA + '>' + datosNuevos;
-            seleccion = '';
-            bibAcciones.className = 'im-bib-acciones im-oculto';
-            bibEquipos.innerHTML = '';
-            bibInfo.textContent = '';
+            bibInfo.textContent = 'Sustituyendo el icono... esperando al router';
             bibAnadirInfo.textContent = '';
             avisoModal = 'Icono sustituido en la biblioteca.';
+            bloquearBiblioteca();
             enviar('start_IconManager_replace_' + suma,
                 cuantos > 0 ? 'Sustituyendo el icono en ' + cuantos + ' equipo(s)'
                     : 'Sustituyendo el icono');
@@ -882,7 +913,7 @@
     }
 
     function subirBiblioteca() {
-        if (!bibDatos) {
+        if (!bibDatos || bibliotecaOcupada) {
             return;
         }
 
@@ -891,9 +922,9 @@
         bibDatos = '';
         bibArchivo.value = '';
         bibDescargaInfo.textContent = '';
-        bibInfo.textContent = '';
-        bibAnadirInfo.textContent = '';
+        bibAnadirInfo.textContent = 'Subiendo el icono a la biblioteca... esperando al router';
         avisoModal = 'Icono anadido a la biblioteca.';
+        bloquearBiblioteca();
         enviar('start_IconManager_libraryadd_' + bibBase, 'Subiendo el icono a la biblioteca');
     }
 
@@ -1016,15 +1047,22 @@
     bibSustituirArchivo.addEventListener('change', alElegirSustituto);
 
     document.getElementById('im-bib-anadir').addEventListener('click', function () {
+        if (bibliotecaOcupada) {
+            return;
+        }
         bibArchivo.click();
     });
     document.getElementById('im-bib-importar').addEventListener('click', function () {
+        if (bibliotecaOcupada) {
+            return;
+        }
         if (!window.confirm('Copiar a la biblioteca los iconos que ya usan los equipos?\n\n' +
             'Solo se anaden los que no esten ya; las imagenes repetidas no se duplican.')) {
             return;
         }
-        bibAnadirInfo.textContent = '';
+        bibAnadirInfo.textContent = 'Importando los iconos en uso... esperando al router';
         avisoModal = 'Importacion terminada.';
+        bloquearBiblioteca();
         enviar('start_IconManager_libraryimport', 'Importando los iconos en uso');
     });
     bibArchivo.addEventListener('change', function () {
